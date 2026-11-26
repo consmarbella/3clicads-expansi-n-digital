@@ -216,7 +216,7 @@ const TerminosCondiciones = () => {
                 <li>Fraude o suplantación de identidad</li>
                 <li>Difusión de contenido ilegal</li>
                 <li>Vulneración de derechos de terceros</li>
-                <li>Actividades contrarias a la legislación colombiana o internacional aplicable</li>
+                <li>Actividades contrarias a la legislación del Reino Unido o internacional aplicable</li>
               </ul>
               <p className="text-base text-muted-foreground leading-relaxed mt-3">
                 RAGUSA LTD podrá suspender o rechazar servicios cuando existan indicios razonables de uso indebido.
@@ -272,11 +272,10 @@ const TerminosCondiciones = () => {
                 13. Ley aplicable y jurisdicción
               </h2>
               <p className="text-base text-muted-foreground leading-relaxed">
-                Los presentes Términos y Condiciones se regirán por las leyes de la República de Colombia.
+                Los presentes Términos y Condiciones se regirán e interpretarán de conformidad con las leyes de Inglaterra y Gales (Reino Unido).
               </p>
               <p className="text-base text-muted-foreground leading-relaxed mt-3">
-                Cualquier controversia derivada de la interpretación o ejecución de estos términos será sometida a los
-                tribunales competentes de Santiago, Chile.
+                Cualquier controversia derivada de la interpretación o ejecución de estos términos será sometida a la jurisdicción exclusiva de los tribunales de Inglaterra y Gales.
               </p>
             </section>
 
