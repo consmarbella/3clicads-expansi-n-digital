@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import app from "../oauth-app/server";
+import app from "../oauth-app/server.js";
 
 const allowed = new Set([
   "api/generate-campaign","api/audit-copy","api/sanitize-payload",

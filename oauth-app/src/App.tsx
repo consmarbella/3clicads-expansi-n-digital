@@ -48,6 +48,9 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(inputBrief),
       });
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error(`El servidor de campañas no respondió correctamente (${response.status}).`);
+      }
       const result = await response.json();
       if (!response.ok || !result.success || !result.data) {
         throw new Error(result.error || "No se pudo generar la campaña.");
