@@ -908,7 +908,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                           />
                           <button
                             type="button"
-                            onClick={handleExchangeCode}
+                            onClick={() => handleExchangeCode()}
                             disabled={isExchangingCode || !manualExchangeInput.trim()}
                             className="px-4 py-2 bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-600 text-slate-950 font-bold rounded-lg text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
                           >

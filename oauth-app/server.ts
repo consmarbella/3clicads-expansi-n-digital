@@ -130,7 +130,7 @@ async function getValidAccessToken(session: GoogleAdsSession, res: express.Respo
     const clientSecret = process.env.GOOGLE_ADS_CLIENT_SECRET;
     if (clientId && clientSecret) {
       try {
-        const res = await fetch("https://oauth2.googleapis.com/token", {
+        const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({
@@ -140,8 +140,8 @@ async function getValidAccessToken(session: GoogleAdsSession, res: express.Respo
             grant_type: "refresh_token",
           }),
         });
-        if (res.ok) {
-          const data = await res.json();
+        if (tokenResponse.ok) {
+          const data = await tokenResponse.json();
           session.accessToken = data.access_token;
           session.expiresAt = Date.now() + (data.expires_in || 3600) * 1000;
           writeSessionCookie(res, session);

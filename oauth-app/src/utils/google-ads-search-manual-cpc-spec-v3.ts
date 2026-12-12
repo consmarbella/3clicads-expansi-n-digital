@@ -86,7 +86,7 @@ export const OFFICIAL = {
   adGroupName: { maxChars: 255, error: 'AdGroupError.INVALID_ADGROUP_NAME' },
   budgetName: { maxBytes: 255 },
   keywordText: { maxChars: 80, error: 'CriterionError.KEYWORD_TEXT_TOO_LONG' },
-  keywordOfficialInvalidChars: /[!@%*]/,
+  keywordOfficialInvalidChars: /[!@%*]/g,
   rsa: {
     headlines: { min: 3, max: 15, maxChars: 30 },
     descriptions: { min: 2, max: 4, maxChars: 90 },

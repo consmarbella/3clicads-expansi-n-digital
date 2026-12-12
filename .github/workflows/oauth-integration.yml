@@ -16,7 +16,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npm --prefix oauth-app install --no-audit --no-fund
+      - run: npm --prefix oauth-app ci --no-audit --no-fund
+      - run: npm --prefix oauth-app run lint
       - run: npm run test:oauth
       - run: npm run build
       - run: test -s dist/index.html && test -s dist/oauth/index.html

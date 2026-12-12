@@ -37,5 +37,5 @@
       "destination": "/index.html"
     }
   ],
-  "installCommand": "npm ci --no-audit --no-fund && npm --prefix oauth-app install --no-audit --no-fund"
+  "installCommand": "npm ci --no-audit --no-fund && npm --prefix oauth-app ci --no-audit --no-fund"
 }

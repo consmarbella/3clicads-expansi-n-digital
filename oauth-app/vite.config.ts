@@ -7,6 +7,8 @@ export default defineConfig(() => {
   return {
     base: '/oauth/',
     plugins: [react(), tailwindcss()],
+    // The parent site uses Tailwind 3. This app compiles Tailwind 4 in Vite.
+    css: { postcss: { plugins: [] } },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
