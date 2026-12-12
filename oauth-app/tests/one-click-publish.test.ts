@@ -8,7 +8,7 @@ import handler from "../../api/oauth.js";
 test("one publish request validates, creates paused assets, then reads them back", async context => {
   process.env.GOOGLE_ADS_CLIENT_ID = "fixture-client";
   process.env.GOOGLE_ADS_CLIENT_SECRET = "fixture-secret";
-  process.env.GOOGLE_ADS_DEVELOPER_TOKEN = "fixture-developer-token";
+  delete process.env.GOOGLE_ADS_DEVELOPER_TOKEN;
 
   const phases: string[] = [];
   const originalFetch = globalThis.fetch;
@@ -31,6 +31,7 @@ test("one publish request validates, creates paused assets, then reads them back
     }
     if (url.hostname === "www.googleapis.com") return Response.json({ name: "Test user" });
     assert.equal(url.hostname, "googleads.googleapis.com");
+    assert.equal(new Headers(init?.headers).has("developer-token"), false);
     const request = JSON.parse(String(init?.body));
     if (url.pathname.endsWith("geoTargetConstants:suggest")) {
       return Response.json({ geoTargetConstantSuggestions: [{

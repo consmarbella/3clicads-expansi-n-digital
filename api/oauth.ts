@@ -17,7 +17,7 @@ export default function handler(req: IncomingMessage, res: ServerResponse) {
   if (route === "api/health") {
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
-    res.end(JSON.stringify({ok:true, service:"3clicads-oauth", authConfigured: Boolean(process.env.GOOGLE_ADS_CLIENT_ID && process.env.GOOGLE_ADS_CLIENT_SECRET), adsConfigured: Boolean(process.env.GOOGLE_ADS_DEVELOPER_TOKEN)}));
+    res.end(JSON.stringify({ok:true, service:"3clicads-oauth", authConfigured: Boolean(process.env.GOOGLE_ADS_CLIENT_ID && process.env.GOOGLE_ADS_CLIENT_SECRET)}));
     return;
   }
   u.searchParams.delete("oauth_route");
