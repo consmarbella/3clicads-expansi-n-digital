@@ -163,11 +163,46 @@ const CANDIDATE_MODELS = [
   "gemini-flash-latest",
 ];
 
-// Helper to execute generateContent with automatic multi-model fallback
+const OPENROUTER_MODEL = "google/gemini-3.8-flash";
+
+// Provider selection stays on the server. Keep the existing Gemini path for deployments
+// that still use a direct Google API key.
 async function generateWithModelFallback(params: {
-  contents: any;
+  contents: string;
   config?: any;
 }) {
+  const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
+  if (openRouterKey) {
+    const { responseSchema, responseMimeType, systemInstruction } = params.config ?? {};
+    // Gemini's native schema uses uppercase enum names. OpenRouter uses JSON Schema.
+    const schema = responseSchema && JSON.parse(JSON.stringify(responseSchema, (key, value) =>
+      key === "type" && typeof value === "string" ? value.toLowerCase() : value
+    ));
+    const result = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${openRouterKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: OPENROUTER_MODEL,
+        messages: [
+          ...(systemInstruction ? [{ role: "system", content: systemInstruction }] : []),
+          { role: "user", content: params.contents },
+        ],
+        max_tokens: 12000,
+        provider: { require_parameters: true },
+        response_format: schema ? { type: "json_schema", json_schema: { name: "campaign", schema } }
+          : responseMimeType === "application/json" ? { type: "json_object" } : undefined,
+      }),
+      signal: AbortSignal.timeout(55000),
+    });
+    if (!result.ok) throw new Error(`OpenRouter respondió con HTTP ${result.status}.`);
+    const body = await result.json();
+    const choice = body.choices?.[0];
+    const text = choice?.message?.content;
+    if (typeof text !== "string" || !text.trim() || choice.finish_reason === "length") {
+      throw new Error("OpenRouter devolvió una respuesta vacía o incompleta.");
+    }
+    return { response: { text }, modelUsed: OPENROUTER_MODEL };
+  }
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is missing. Please configure it in Settings > Secrets.");
