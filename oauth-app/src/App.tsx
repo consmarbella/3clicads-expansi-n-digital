@@ -11,7 +11,6 @@ import { NegativeKeywordsVault } from "./components/NegativeKeywordsVault";
 import { ExportModal } from "./components/ExportModal";
 import { CertifiedAuditView } from "./components/CertifiedAuditView";
 import { OAuthCallbackHandler } from "./components/OAuthCallbackHandler";
-import { generateDeterministicCertifiedCampaign } from "./utils/certifiedCampaignEngine";
 import { Sparkles, LayoutDashboard, Layers, Edit3, Link2, ShieldAlert, FileCode, AlertCircle, Award, CheckCircle2 } from "lucide-react";
 
 export default function App() {
@@ -29,7 +28,6 @@ export default function App() {
   const [campaign, setCampaign] = useState<CampaignStrategy | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [engineNotice, setEngineNotice] = useState<string | null>(null);
 
   // Active view navigation: 'overview' | 'adgroups' | 'ads' | 'extensions' | 'negatives'
   const [activeTab, setActiveTab] = useState<string>("overview");
@@ -41,77 +39,27 @@ export default function App() {
   const [showBriefModal, setShowBriefModal] = useState<boolean>(true);
   const [showExportModal, setShowExportModal] = useState<boolean>(false);
 
-  const handleInstantGenerate = (inputBrief: BriefInput) => {
-    setIsLoading(false);
-    setError(null);
-    setBrief(inputBrief);
-    const deterministicData = generateDeterministicCertifiedCampaign(inputBrief);
-    setCampaign(deterministicData);
-    setShowBriefModal(false);
-    setActiveTab("overview");
-    setSelectedGroupIdx(0);
-    setEngineNotice("Arquitectura generada con el Motor Certificado Google Ads Premier Partner (100% compliant con límites técnicos).");
-  };
-
   const handleGenerateCampaign = async (inputBrief: BriefInput) => {
     setIsLoading(true);
     setError(null);
-    setEngineNotice(null);
-    setBrief(inputBrief);
-
     try {
-      // 12-second timeout to avoid any freezing if network or API hangs
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 12000);
-
-      let strategyData: CampaignStrategy | null = null;
-      let usedFallback = false;
-
-      try {
-        const response = await fetch("/oauth/api/generate-campaign", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(inputBrief),
-          signal: controller.signal,
-        });
-
-        clearTimeout(timeoutId);
-
-        if (response.ok) {
-          const contentType = response.headers.get("content-type");
-          if (contentType && contentType.includes("application/json")) {
-            const result = await response.json();
-            if (result.success && result.data) {
-              strategyData = result.data;
-            }
-          }
-        }
-      } catch (networkErr: any) {
-        console.warn("Backend API not reachable or timed out. Falling back to Certified Local Engine:", networkErr);
+      const response = await fetch("/oauth/api/generate-campaign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(inputBrief),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success || !result.data) {
+        throw new Error(result.error || "No se pudo generar la campaña.");
       }
 
-      // If backend is unavailable (e.g. running on Vercel without backend, no GEMINI_API_KEY, offline or timed out)
-      // seamlessly produce the Google Ads certified campaign strategy deterministically!
-      if (!strategyData) {
-        usedFallback = true;
-        strategyData = generateDeterministicCertifiedCampaign(inputBrief);
-      }
-
-      setCampaign(strategyData);
+      setBrief(inputBrief);
+      setCampaign(result.data);
       setShowBriefModal(false);
       setActiveTab("overview");
       setSelectedGroupIdx(0);
-
-      if (usedFallback) {
-        setEngineNotice("Arquitectura generada con el Motor Certificado Google Ads Premier Partner (Garantizado sin caídas de API).");
-      }
-    } catch (err: any) {
-      console.error("Error creating campaign strategy:", err);
-      // Fallback guarantees the app NEVER breaks or stays stuck
-      const fallbackStrategy = generateDeterministicCertifiedCampaign(inputBrief);
-      setCampaign(fallbackStrategy);
-      setShowBriefModal(false);
-      setActiveTab("overview");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "No se pudo generar la campaña. Vuelve a intentarlo.");
     } finally {
       setIsLoading(false);
     }
@@ -142,18 +90,6 @@ export default function App() {
 
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-        {/* Engine Notice Banner */}
-        {engineNotice && (
-          <div className="mb-6 bg-indigo-950/80 border border-indigo-500/50 p-4 rounded-xl flex items-start space-x-3 text-indigo-200">
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-            <div>
-              <h4 className="font-bold text-sm text-white">Estrategia Certificada Activa</h4>
-              <p className="text-xs text-indigo-200 mt-0.5">{engineNotice}</p>
-            </div>
-          </div>
-        )}
-
-        {/* Error Alert */}
         {error && (
           <div className="mb-6 bg-red-950/80 border border-red-500/50 p-4 rounded-xl flex items-start space-x-3 text-red-200">
             <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
@@ -173,11 +109,10 @@ export default function App() {
               </div>
             </div>
             <h2 className="text-3xl font-extrabold text-white tracking-tight">
-              Estrategia de Google Ads de $50M+
+              Generador de campañas de Google Ads
             </h2>
             <p className="text-sm text-slate-400 leading-relaxed">
-              Genera campañas publicitarias de alto rendimiento con análisis cultural por país,
-              grupos por intención de búsqueda, 15 titulares exactos y 4 descripciones en cumplimiento técnico de Google Ads.
+              Crea una propuesta Search a partir del briefing y revisa los grupos, anuncios y palabras clave antes de publicarla.
             </p>
             <button
               onClick={() => setShowBriefModal(true)}
@@ -346,7 +281,6 @@ export default function App() {
               initialBrief={brief}
               onClose={campaign ? () => setShowBriefModal(false) : undefined}
               error={error}
-              onInstantGenerate={handleInstantGenerate}
             />
           </div>
         </div>

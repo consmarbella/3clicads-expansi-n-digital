@@ -51,34 +51,25 @@ for j, d in enumerate(clean_descriptions, 1):
 `;
 
   const auditReportText = `================================================================================
-AUDITORÍA OFICIAL GOOGLE ADS PREMIER PARTNER & ESTRATEGIA $50M+
+INFORME DE CONFIGURACIÓN DE CAMPAÑA
 Campaña: ${campaign.campaignName}
 Idioma / Región: ${campaign.language} | Ubicación: ${campaign.settings.targetLocations.join(", ")}
 Presupuesto Diario: $${campaign.settings.dailyBudget} USD (~$${(campaign.settings.dailyBudget * 30.4).toFixed(0)} USD/mes)
 Estrategia de Puja: ${campaign.settings.bidStrategyType}
 ================================================================================
 
-1. AUDITORÍA DE QUALITY SCORE (NIVEL DE CALIDAD 1-10):
-   - Score Proyectado: ${campaign.qualityScoreAudit?.predictedScore || 9.8} / 10
-   - CTR Esperado: ${campaign.qualityScoreAudit?.expectedCtr || "Por encima del promedio"}
-   - Relevancia del Anuncio: ${campaign.qualityScoreAudit?.adRelevance || "Por encima del promedio"}
-   - Experiencia en Landing Page: ${campaign.qualityScoreAudit?.landingPageExperience || "Por encima del promedio"}
-
-2. EFICACIA DEL ANUNCIO (AD STRENGTH FORMULA):
-   - Calificación Oficial: ${campaign.adStrengthAudit?.rating || "Excelente"} (${campaign.adStrengthAudit?.scorePercent || 98}%)
-   - Titulares: 15/15 generados en estricto cumplimiento ≤ 30 caracteres
-   - Descripciones: 4/4 generadas con ganchos persuasivos ≤ 90 caracteres
-   - Dynamic Keyword Insertion {DKI}: Desactivada (Textos persuasivos 100% estables)
+1. MÉTRICAS DE GOOGLE ADS
+   Quality Score, eficacia del anuncio y CTR: sin mediciones importadas.
 
 3. CONFIGURACIONES CRÍTICAS DE AHORRO Y PROTECCIÓN:
-   - Red de Display en Búsqueda: DESACTIVADA (Previene 35% de gasto accidental)
+   - Red de Display en Búsqueda: DESACTIVADA
    - Opciones de Ubicación: Solo Presencia Física (Personas que se encuentran en el área)
    - Bóveda de Negativas: Mínimo 15-20 términos de bajo valor bloqueados
 
 4. ARQUITECTURA DE MEDICIÓN & CONVERSIONES MEJORADAS:
    - Conversiones Primarias: ${campaign.measurementPlan?.primaryConversions.join(", ") || "Formulario de Lead, Llamadas telefónicas"}
-   - Enhanced Conversions: Activo (Hash SHA-256 de usuario)
-   - Consent Mode v2: Configurado conforme a directrices de privacidad
+   - Enhanced Conversions: configuración recomendada (Hash SHA-256 de usuario)
+   - Consent Mode v2: revisar antes de implementar
 
 5. FUNDAMENTO ESTRATÉGICO & CULTURAL:
 ${campaign.strategicRationale}

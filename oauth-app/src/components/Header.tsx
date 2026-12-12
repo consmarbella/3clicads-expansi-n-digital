@@ -22,9 +22,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBrief, onOpenExport, hasCa
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2 py-0.5 bg-indigo-600 text-[10px] font-bold uppercase tracking-widest rounded text-white shadow-sm shadow-indigo-600/30">
-                Certified Partner
-              </span>
               <h1 className="text-lg font-bold text-white tracking-tight flex items-center gap-1.5">
                 Performance Strategist{" "}
                 <span className="text-slate-500 font-light underline decoration-indigo-500/50 underline-offset-4 text-xs sm:text-sm">
@@ -32,24 +29,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBrief, onOpenExport, hasCa
                 </span>
               </h1>
             </div>
-            <p className="text-[11px] text-slate-400 hidden sm:block">
-              $50M+ Managed Spend • Google Ads Search Certified & Premier Partner Architecture
-            </p>
           </div>
         </div>
 
         {/* Consultancy Value & Global Action Controls */}
         <div className="flex items-center space-x-4">
-          <div className="hidden lg:block text-right pr-3 border-r border-slate-800">
-            <p className="text-[9px] text-slate-400 uppercase tracking-widest font-semibold">Valor de Consultoría</p>
-            <p className="text-sm font-mono text-indigo-400 font-bold">$5,000.00 USD</p>
-          </div>
-
-          <div className="hidden md:flex items-center space-x-1.5 text-xs text-emerald-400 bg-emerald-500/10 px-3 py-1.5 rounded-lg border border-emerald-500/20">
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-            <span className="font-semibold text-[11px]">Audit 10/10 Quality Score</span>
-          </div>
-
           <button
             id="btn-new-brief"
             onClick={onOpenBrief}

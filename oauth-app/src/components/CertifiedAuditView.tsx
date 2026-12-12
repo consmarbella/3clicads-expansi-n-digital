@@ -23,31 +23,6 @@ interface CertifiedAuditViewProps {
 export const CertifiedAuditView: React.FC<CertifiedAuditViewProps> = ({ campaign }) => {
   const [copiedSnippet, setCopiedSnippet] = useState<string | null>(null);
 
-  const qs = campaign.qualityScoreAudit || {
-    predictedScore: 9.8,
-    expectedCtr: "Por encima del promedio",
-    adRelevance: "Por encima del promedio",
-    landingPageExperience: "Por encima del promedio",
-    keyFactors: [
-      "Alineación exacta entre keywords en concordancia de frase/exacta y titulares H1-H3",
-      "Eliminación proactiva de términos no cualificados mediante bóveda de negativas",
-      "Diversidad semántica de 15 titulares evitando canibalización de copys idénticos",
-      "Coincidencia de mensaje y propuesta de valor con página de destino móvil",
-    ],
-  };
-
-  const adStrength = campaign.adStrengthAudit || {
-    rating: "Excelente",
-    scorePercent: 98,
-    checks: [
-      { label: "15 Titulares únicos sin repeticiones", passed: true, detail: "15/15 generados en estricto cumplimiento ≤ 30 caracteres" },
-      { label: "4 Descripciones con ángulos persuasivos", passed: true, detail: "4/4 generadas con ganchos de dolor, solución, credibilidad y CTA ≤ 90 caracteres" },
-      { label: "Palabras clave populares integradas en titulares", passed: true, detail: "Más de 4 titulares integran la intención exacta de búsqueda" },
-      { label: "Diversidad de titulares y llamadas a la acción", passed: true, detail: "Incluye ganchos de confianza, urgencia, garantías y reversión de riesgo" },
-      { label: "Rutas visibles optimizadas", passed: true, detail: "Paths descriptivos que refuerzan la relevancia percibida antes del clic" },
-    ],
-  };
-
   const measurement = campaign.measurementPlan || {
     primaryConversions: [
       "Envío de Formulario de Lead Cualificado (Acción Principal / Bidding)",
@@ -91,165 +66,20 @@ export const CertifiedAuditView: React.FC<CertifiedAuditViewProps> = ({ campaign
 
   return (
     <div id="certified-audit-container" className="space-y-6 text-slate-100">
-      {/* Header Bento Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950/60 to-slate-900 border border-indigo-500/30 rounded-2xl p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start space-x-4">
-          <div className="p-3 bg-indigo-500/20 text-indigo-400 rounded-xl border border-indigo-500/30 shrink-0">
-            <Award className="w-8 h-8 text-amber-400" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap mb-1">
-              <span className="px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider">
-                Auditoría Oficial Premier Partner
-              </span>
-              <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase tracking-wider border border-emerald-500/30">
-                Score Proyectado: {qs.predictedScore}/10
-              </span>
-            </div>
-            <h2 className="text-xl font-bold text-white tracking-tight">
-              Protocolo de Excelencia & Certificación Google Ads
-            </h2>
-            <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-              Auditoría técnica basada en las directrices oficiales de Google: algoritmo de Quality Score (Nivel de Calidad),
-              fórmula de Ad Strength Excelente, protección contra desperdicio de clics y arquitectura de Conversiones Mejoradas.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row md:flex-col items-end justify-center gap-2 bg-slate-950/60 p-4 rounded-xl border border-slate-800">
-          <div className="text-right">
-            <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-medium">Ahorro en CPC por QS 10/10</span>
-            <span className="text-lg font-mono font-bold text-emerald-400">-40% a -50% CPC</span>
-          </div>
-          <div className="text-right">
-            <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-medium">Eficacia del Anuncio (RSA)</span>
-            <span className="text-sm font-bold text-indigo-300">{adStrength.rating} ({adStrength.scorePercent}%)</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Grid Bento: Quality Score Triad & Ad Strength */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-        {/* Quality Score Triad: 7 cols */}
-        <div className="md:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
-              <div className="flex items-center space-x-2">
-                <BarChart3 className="w-5 h-5 text-indigo-400" />
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                  Tríada del Algoritmo Quality Score (1 al 10)
-                </h3>
-              </div>
-              <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                Calificación: {qs.predictedScore} / 10
-              </span>
-            </div>
-
-            <p className="text-xs text-slate-400 mb-4 leading-relaxed">
-              Google Ads calcula el Nivel de Calidad multiplicando 3 factores. Una campaña optimizada reduce drásticamente el coste por clic (CPC) y gana subastas frente a competidores con mayor presupuesto.
-            </p>
-
-            <div className="space-y-3">
-              {/* CTR Esperado */}
-              <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-bold text-slate-200">1. CTR Esperado (Expected CTR)</div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
-                    Ganchos de alto contraste, cifras concretas, llamadas a la acción sin ambigüedad.
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 text-xs font-bold shrink-0 border border-emerald-500/30">
-                  {qs.expectedCtr}
-                </span>
-              </div>
-
-              {/* Relevancia del Anuncio */}
-              <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-bold text-slate-200">2. Relevancia del Anuncio (Ad Relevance)</div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
-                    Grupos STAG por intención con concordancia exacta y de frase integrada en titulares.
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 text-xs font-bold shrink-0 border border-emerald-500/30">
-                  {qs.adRelevance}
-                </span>
-              </div>
-
-              {/* Experiencia en la Página */}
-              <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-bold text-slate-200">3. Experiencia en la Página de Destino</div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
-                    Coincidencia de mensaje (H1 de landing = anuncio), transparencia de oferta y carga ágil.
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 text-xs font-bold shrink-0 border border-emerald-500/30">
-                  {qs.landingPageExperience}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-slate-800/80">
-            <h4 className="text-[11px] font-bold text-indigo-300 uppercase tracking-wider mb-2">Factores Clave Verificados:</h4>
-            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-300">
-              {qs.keyFactors.map((factor, idx) => (
-                <li key={idx} className="flex items-start space-x-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-indigo-400 shrink-0 mt-0.5" />
-                  <span>{factor}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        {/* Ad Strength (Eficacia del Anuncio) Checklist: 5 cols */}
-        <div className="md:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
-              <div className="flex items-center space-x-2">
-                <Zap className="w-5 h-5 text-amber-400" />
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                  Ad Strength: {adStrength.rating}
-                </h3>
-              </div>
-              <span className="text-xs font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-                {adStrength.scorePercent}% Cumplimiento
-              </span>
-            </div>
-
-            <p className="text-xs text-slate-400 mb-4 leading-relaxed">
-              Google Ads evalúa la diversidad semántica de los Responsive Search Ads (RSA) para su motor de combinatoria con aprendizaje automático:
-            </p>
-
-            <div className="space-y-2.5">
-              {adStrength.checks.map((chk, idx) => (
-                <div key={idx} className="p-2.5 bg-slate-950 border border-slate-800 rounded-xl flex items-start space-x-2.5">
-                  <div className="p-1 bg-emerald-500/20 text-emerald-400 rounded-full mt-0.5 shrink-0">
-                    <Check className="w-3 h-3" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-semibold text-slate-200">{chk.label}</div>
-                    <div className="text-[10px] text-slate-400 mt-0.5">{chk.detail}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-4 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-[11px] text-amber-200">
-            <strong>Certificación Premier:</strong> Sin signos excesivos (cero "!!!"), sin mayúsculas no autorizadas, y sin Dynamic Keyword Insertion rota. 100% de aprobación técnica garantizada.
-          </div>
-        </div>
-      </div>
+      <section className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+        <h2 className="text-xl font-bold text-white">Revisión de campaña</h2>
+        <p className="mt-2 text-sm text-slate-300">
+          Quality Score, eficacia de anuncios, CTR y CPC requieren datos de Google Ads.
+          Esta propuesta aún no incluye esas mediciones.
+        </p>
+      </section>
 
       {/* Critical Rules of Waste Prevention (Display OFF, Physical Presence, Negatives) */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
         <div className="flex items-center space-x-2 pb-3 border-b border-slate-800">
           <ShieldCheck className="w-5 h-5 text-indigo-400" />
           <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-            Blindaje Contra Desperdicio de Presupuesto (Mandatos Premier Partner)
+            Configuración de presupuesto y segmentación
           </h3>
         </div>
 
@@ -260,7 +90,7 @@ export const CertifiedAuditView: React.FC<CertifiedAuditViewProps> = ({ campaign
               <span className="text-[10px] font-bold bg-red-500/20 text-red-300 px-2 py-0.5 rounded">DESACTIVADA</span>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Google activa la Red de Display por defecto en campañas de Búsqueda. En el 90% de los casos genera clics fantasma en apps y juegos que drenan el 30% del presupuesto. Debe permanecer en <strong>OFF</strong>.
+              Para limitar el alcance a la red de búsqueda, revisa que Display esté desactivada.
             </p>
           </div>
 
@@ -355,7 +185,7 @@ export const CertifiedAuditView: React.FC<CertifiedAuditViewProps> = ({ campaign
           </div>
 
           <div className="p-3 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-xs text-indigo-300">
-            <strong>Recuperación de Datos:</strong> Enhanced Conversions envía el email/teléfono hasheado (SHA-256) de los leads para atribuir conversiones perdidas por restricciones de Safari/iOS o cookies de terceros (+15% de data recuperada).
+            <strong>Recuperación de Datos:</strong> Enhanced Conversions envía el email/teléfono hasheado (SHA-256) de los leads para atribuir conversiones perdidas por restricciones de Safari/iOS o cookies de terceros.
           </div>
         </div>
       </div>

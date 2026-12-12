@@ -4,7 +4,6 @@ import path from "path";
 import "dotenv/config";
 import cookieParser from "cookie-parser";
 import { GoogleGenAI, Type } from "@google/genai";
-import { generateDeterministicCertifiedCampaign } from "./src/utils/certifiedCampaignEngine.js";
 import {
   DEFAULT_SPEC_CONFIG,
   runPreflight,
@@ -247,13 +246,13 @@ CORE GOOGLE ADS CERTIFIED MANDATES:
      * Clean, intent-cleared negatives: -keyword
 
 4. PREMIER PARTNER CRITICAL SAFETY SETTINGS:
-   - Networks: Search Network ONLY. DISABLE "Google Display Network" (Red de Display) on Search campaigns to prevent 30-40% budget waste on low-converting banner clicks.
+   - Networks: Search Network ONLY. DISABLE "Google Display Network" (Red de Display) on Search campaigns.
    - Locations: Target "Presencia: Personas que se encuentran o suelen encontrarse en tus ubicaciones" (NEVER default "Presencia o Interés", which bleeds money to accidental international clicks).
    - Negative Keyword Vault: Minimum 15-25 strategic negatives across universal waste (gratis, empleo, sueldo, cv, que es, wikipedia, curso, login, pdf, casero, etc.) and industry-specific exclusions.
 
 5. ADVANCED MEASUREMENT & DATA PRIVACY PLAN:
    - Google Tag (gtag.js / GTM container) configuration.
-   - Enhanced Conversions (Conversiones Mejoradas): Hashed first-party customer data (SHA-256) to recover up to 15-20% of unobserved conversions.
+   - Enhanced Conversions (Conversiones Mejoradas): Hashed first-party customer data (SHA-256).
    - Consent Mode v2: Full compliance with European and global privacy signals.
    - Offline Conversion Tracking (OCT) with GCLID mapping.
 
@@ -297,7 +296,7 @@ REALIZA UN ANÁLISIS ESTRATÉGICO PROFUNDO Y GENERA LA ESTRUCTURA COMPLETA DE GO
 - Presupuesto Diario (USD): ${dailyBudget || 150}
 - Tono de Marca: ${brandTone || "Profesional, Asertivo y Enfocado en Conversión"}
 - Tipo de Cliente (B2B/B2C/Lujo/SaaS/Servicio Local): ${clientType || "B2C"}
-- Propuesta de Valor Única: ${coreValueProp || "Servicio líder con garantía de satisfacción y respuesta inmediata"}
+- Propuesta de Valor Única: ${coreValueProp || "No informada. Evita afirmaciones comerciales sin respaldo."}
 - Objetivo Principal: ${primaryGoal || "Generación de leads cualificados de alta intención"}
 - Servicios/Keywords a Excluir: ${excludedServices || "Servicios gratuitos, empleo, tutoriales, bajo presupuesto"}
 - Idioma Preferido de los Anuncios: ${languagePreference || "Español (o adaptar a la ubicación)"}
@@ -313,10 +312,9 @@ Devuelve la respuesta strictly en formato JSON según el esquema especificado.
 `;
 
     let campaignData: any;
-    let engineSource = "gemini";
 
     try {
-      const { response, modelUsed } = await generateWithModelFallback({
+      const { response } = await generateWithModelFallback({
         contents: userPrompt,
         config: {
           systemInstruction: STRATEGIST_SYSTEM_INSTRUCTION,
@@ -480,24 +478,9 @@ Devuelve la respuesta strictly en formato JSON según el esquema especificado.
       });
 
       campaignData = cleanAndParseJSON(response.text || "{}");
-      engineSource = modelUsed;
-    } catch (aiErr: any) {
-      console.warn("⚠️ Advertencia: Modelos de IA saturados o no disponibles. Activando Motor Certificado Premier Partner:", aiErr?.message || aiErr);
-      campaignData = generateDeterministicCertifiedCampaign({
-        businessName,
-        website,
-        mainProduct,
-        location,
-        dailyBudget,
-        brandTone,
-        clientType,
-        coreValueProp,
-        primaryGoal,
-        excludedServices,
-        languagePreference,
-        customNotes,
-      });
-      engineSource = "certified_deterministic_engine";
+    } catch (error) {
+      console.warn("Falló la generación de campaña:", error instanceof Error ? error.name : "Error");
+      return res.status(503).json({ error: "El proveedor de generación no está disponible. Vuelve a intentarlo." });
     }
 
     // El schema del LLM no incluye website y el publish lo exige para finalUrls:
@@ -526,50 +509,22 @@ Devuelve la respuesta strictly en formato JSON según el esquema especificado.
               ad.descriptions = (ad.descriptions || []).map((d: string) => String(d || "").slice(0, 90).trim()).filter(Boolean);
             }
 
-            // Ensure full 15 headlines and 4 descriptions for RSA completeness
-            while (ad.headlines.length < 15) {
-              ad.headlines.push(`Opción ${ad.headlines.length + 1}`.slice(0, 30));
-            }
-            ad.headlines = ad.headlines.slice(0, 15);
-
-            while (ad.descriptions.length < 4) {
-              ad.descriptions.push(`Descripción destacada de alta conversión ${ad.descriptions.length + 1}`.slice(0, 90));
-            }
-            ad.descriptions = ad.descriptions.slice(0, 4);
+            ad.headlines = [...new Set(ad.headlines)].slice(0, 15);
+            ad.descriptions = [...new Set(ad.descriptions)].slice(0, 4);
           });
         }
       });
     }
 
-    // Google Ads Certified Master Architect Defaults & Fallbacks
-    if (!campaignData.qualityScoreAudit) {
-      campaignData.qualityScoreAudit = {
-        predictedScore: 9.7,
-        expectedCtr: "Por encima del promedio",
-        adRelevance: "Por encima del promedio",
-        landingPageExperience: "Por encima del promedio",
-        keyFactors: [
-          "Alineación exacta entre keywords en concordancia de frase/exacta y titulares H1-H3",
-          "Eliminación proactiva de términos no cualificados mediante bóveda de 20+ negativas",
-          "Diversidad semántica de 15 titulares evitando canibalización de copys idénticos",
-          "Coincidencia de mensaje y propuesta de valor con página de destino móvil",
-        ],
-      };
+    if (!campaignData.adGroups?.length || campaignData.adGroups.some((group: any) =>
+      !group.ads?.length || group.ads.some((ad: any) => ad.headlines.length < 3 || ad.descriptions.length < 2)
+    )) {
+      return res.status(422).json({ error: "La generación no produjo anuncios válidos. Ajusta el briefing y vuelve a intentarlo." });
     }
 
-    if (!campaignData.adStrengthAudit) {
-      campaignData.adStrengthAudit = {
-        rating: "Excelente",
-        scorePercent: 98,
-        checks: [
-          { label: "15 Titulares únicos sin repeticiones", passed: true, detail: "15/15 generados en estricto cumplimiento ≤ 30 caracteres" },
-          { label: "4 Descripciones con ángulos persuasivos", passed: true, detail: "4/4 generadas con ganchos de dolor, solución, credibilidad y CTA ≤ 90 caracteres" },
-          { label: "Palabras clave populares integradas en titulares", passed: true, detail: "Más de 4 titulares integran la intención exacta de búsqueda" },
-          { label: "Diversidad de titulares y llamadas a la acción", passed: true, detail: "Incluye ganchos de confianza, urgencia, garantías y reversión de riesgo" },
-          { label: "Rutas visibles optimizadas", passed: true, detail: "Paths descriptivos que refuerzan la relevancia percibida antes del clic" },
-        ],
-      };
-    }
+    delete campaignData.qualityScoreAudit;
+    delete campaignData.adStrengthAudit;
+    delete campaignData.bentoStats;
 
     if (!campaignData.measurementPlan) {
       campaignData.measurementPlan = {
@@ -589,7 +544,7 @@ Devuelve la respuesta strictly en formato JSON según el esquema especificado.
         {
           category: "Políticas & Compliance",
           title: "Desactivar Red de Display en Campañas de Búsqueda",
-          recommendation: "Desactiva 'Incluir la Red de Display de Google'. La Red de Display en Search suele diluir el 30-40% del presupuesto en clics accidentales de bajo valor en apps o juegos.",
+          recommendation: "Desactiva 'Incluir la Red de Display de Google'.",
           impactBadge: "Crítico",
         },
         {
@@ -607,25 +562,16 @@ Devuelve la respuesta strictly en formato JSON según el esquema especificado.
         {
           category: "Medición",
           title: "Conversiones Mejoradas (Enhanced Conversions)",
-          recommendation: "Recupera entre un 12% y un 20% de conversiones no rastreadas por bloqueadores de cookies enviando el email/teléfono hasheado (SHA-256) en la página de agradecimiento.",
+          recommendation: "Complementa la medición enviando el email/teléfono hasheado (SHA-256) en la página de agradecimiento.",
           impactBadge: "Alto",
         },
         {
           category: "Quality Score",
           title: "Simetría de Mensaje (Message Match)",
-          recommendation: "Asegúrate de que el titular H1 de la landing page refleje los titulares ganadores del anuncio. Esto garantiza una calificación de 'Experiencia en la Página' por encima de la media.",
+          recommendation: "Asegúrate de que el titular H1 de la landing page refleje los titulares ganadores del anuncio.",
           impactBadge: "Alto",
         },
       ];
-    }
-
-    if (!campaignData.bentoStats) {
-      campaignData.bentoStats = {
-        consultancyValue: "$5,000.00 USD",
-        wastedSpendProtected: "35% - 42%",
-        estimatedCtrUplift: "+4.8% a +7.2%",
-        adStrengthScore: "Excelente (98/100)",
-      };
     }
 
     if (!campaignData.settings.locationPresenceMode) {
@@ -1398,6 +1344,51 @@ const BULK_SERVICE_TO_STAGE: Record<string, PublishStage["stage"]> = {
   CampaignAssetService: "assets",
 };
 
+const RESOURCE_VIEWS: Record<MutationRequest["service"], [string, string]> = {
+  CampaignBudgetService: ["campaign_budget", "campaignBudget"],
+  CampaignService: ["campaign", "campaign"],
+  CampaignCriterionService: ["campaign_criterion", "campaignCriterion"],
+  AdGroupService: ["ad_group", "adGroup"],
+  AdGroupCriterionService: ["ad_group_criterion", "adGroupCriterion"],
+  AdGroupAdService: ["ad_group_ad", "adGroupAd"],
+  AssetService: ["asset", "asset"],
+  CampaignAssetService: ["campaign_asset", "campaignAsset"],
+};
+
+async function verifyPublishedResources(
+  customerId: string,
+  headers: Record<string, string>,
+  resources: Map<MutationRequest["service"], string[]>,
+  campaignName: string,
+): Promise<boolean> {
+  const url = `https://googleads.googleapis.com/${GOOGLE_ADS_API_VERSION}/customers/${customerId}/googleAds:search`;
+  try {
+    for (const [service, names] of resources) {
+      const [view, jsonKey] = RESOURCE_VIEWS[service];
+      const field = `${view}.resource_name`;
+      const fields = view === "campaign" ? `${field}, campaign.name, campaign.status` : field;
+      const unique = [...new Set(names)];
+      for (let offset = 0; offset < unique.length; offset += 100) {
+        const batch = unique.slice(offset, offset + 100);
+        if (batch.some(name => !/^customers\/\d+\/[A-Za-z]+\/[\d~A-Z_]+$/.test(name))) return false;
+        const query = `SELECT ${fields} FROM ${view} WHERE ${field} IN (${batch.map(name => `'${name}'`).join(", ")})`;
+        const response = await fetch(url, { method: "POST", headers, body: JSON.stringify({ query }), signal: AbortSignal.timeout(8000) });
+        const { ok, data } = await safeGoogleAdsJson(response);
+        if (!ok) return false;
+        const found = new Set((data?.results ?? []).map((row: Record<string, any>) => {
+          const resource = row[jsonKey];
+          if (view === "campaign" && (resource?.status !== "PAUSED" || resource?.name !== campaignName)) return null;
+          return resource?.resourceName;
+        }));
+        if (batch.some(name => !found.has(name))) return false;
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Familia de errorCode -> etapa lógica. Sin match confiable: "unknown" (nunca se inventa).
 const ERROR_FAMILY_TO_STAGE: Array<{ match: RegExp; stage: PublishStage["stage"] }> = [
   { match: /CAMPAIGNBUDGET|_BUDGET/i, stage: "budget" },
@@ -1737,9 +1728,10 @@ app.post("/api/google-ads/publish", async (req, res) => {
 
     // validateOnly: respuesta DEBUG separada. Nunca la forma normal de publish.
     if (isValidateOnly) {
-      return res.json({
+      return res.status(bulkOk ? 200 : 422).json({
         validateOnly: true,
-        publishable: true,
+        success: bulkOk,
+        publishable: bulkOk,
         customerId: cleanCustomerId,
         currencyCode,
         operationsSent: bulk.mutateOperations.length,
@@ -1759,6 +1751,7 @@ app.post("/api/google-ads/publish", async (req, res) => {
     if (bulkOk) {
       const createdByStage: Record<string, number> = {};
       const resourcesByStage: Record<string, string[]> = {};
+      const resourcesByService = new Map<MutationRequest["service"], string[]>();
       responses.forEach((r: any, i: number) => {
         const st = stageOfOp(i);
         createdByStage[st] = (createdByStage[st] || 0) + 1;
@@ -1766,6 +1759,10 @@ app.post("/api/google-ads/publish", async (req, res) => {
           .find((v: any) => typeof v === "string" && v.startsWith("customers/"));
         if (rn) {
           (resourcesByStage[st] = resourcesByStage[st] || []).push(String(rn));
+          const service = bulk.opServices[i];
+          const names = resourcesByService.get(service) ?? [];
+          names.push(rn);
+          resourcesByService.set(service, names);
         }
       });
       const stages: PublishStage[] = LOGICAL_ORDER.map((st) => {
@@ -1783,6 +1780,13 @@ app.post("/api/google-ads/publish", async (req, res) => {
         error: "Google respondió OK, pero no confirmó todos los recursos. Revisa la cuenta antes de reintentar.",
         stages, correctionsApplied, omittedItems
       });
+      if (!(await verifyPublishedResources(cleanCustomerId, headers, resourcesByService, campaignName))) {
+        return res.status(502).json({
+          success: false, partialSuccess: true, verificationPending: true, campaignId,
+          error: "Google Ads recibió la publicación, pero la lectura posterior no confirmó todos los recursos. Revisa la campaña antes de reintentar.",
+          stages, correctionsApplied, omittedItems,
+        });
+      }
       return res.json({
         success: true,
         partialSuccess: false,

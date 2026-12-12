@@ -27,68 +27,8 @@ export const CampaignOverview: React.FC<CampaignOverviewProps> = ({ campaign, on
   const monthlyBudget = campaign.settings.dailyBudget * 30.4;
   const firstAdGroup = campaign.adGroups[0];
   const firstAd = firstAdGroup?.ads[0];
-  const qs = campaign.qualityScoreAudit || {
-    predictedScore: 9.8,
-    expectedCtr: "Por encima del promedio",
-    adRelevance: "Por encima del promedio",
-    landingPageExperience: "Por encima del promedio",
-  };
-  const adStrength = campaign.adStrengthAudit || {
-    rating: "Excelente",
-    scorePercent: 98,
-  };
-  const bentoStats = campaign.bentoStats || {
-    consultancyValue: "$5,000.00 USD",
-    wastedSpendProtected: "35% - 42%",
-    estimatedCtrUplift: "+4.8% a +7.2%",
-    adStrengthScore: "Excelente (98/100)",
-  };
-
   return (
     <div id="campaign-bento-grid" className="space-y-4">
-      {/* Metric Quick-Pills Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex items-center space-x-3 shadow-lg">
-          <div className="p-2 bg-indigo-500/10 text-indigo-400 rounded-lg border border-indigo-500/20">
-            <Award className="w-4 h-4 text-amber-400" />
-          </div>
-          <div>
-            <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Quality Score</div>
-            <div className="text-sm font-mono font-bold text-emerald-400">{qs.predictedScore} / 10</div>
-          </div>
-        </div>
-
-        <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex items-center space-x-3 shadow-lg">
-          <div className="p-2 bg-amber-500/10 text-amber-400 rounded-lg border border-amber-500/20">
-            <Zap className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Ad Strength</div>
-            <div className="text-sm font-bold text-amber-300">{adStrength.rating} (98%)</div>
-          </div>
-        </div>
-
-        <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex items-center space-x-3 shadow-lg">
-          <div className="p-2 bg-emerald-500/10 text-emerald-400 rounded-lg border border-emerald-500/20">
-            <ShieldCheck className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Ahorro Protegido</div>
-            <div className="text-sm font-mono font-bold text-emerald-400">{bentoStats.wastedSpendProtected}</div>
-          </div>
-        </div>
-
-        <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex items-center space-x-3 shadow-lg">
-          <div className="p-2 bg-indigo-500/10 text-indigo-400 rounded-lg border border-indigo-500/20">
-            <DollarSign className="w-4 h-4 text-indigo-300" />
-          </div>
-          <div>
-            <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Consulting Value</div>
-            <div className="text-sm font-mono font-bold text-indigo-300">{bentoStats.consultancyValue}</div>
-          </div>
-        </div>
-      </div>
-
       {/* Primary Bento Grid Layout */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
         {/* TILE 1 (Large - col-span-12 lg:col-span-8): Strategic Rationale & Niche Brain */}
@@ -131,7 +71,7 @@ export const CampaignOverview: React.FC<CampaignOverviewProps> = ({ campaign, on
             <span className="italic text-slate-400">
               "El éxito en Google Ads se basa en emparejar la intención técnica con gatillos psicológicos reales, no en volumen de clics vacíos."
             </span>
-            <span className="font-mono text-indigo-400 font-bold shrink-0">Premier Partner Methodology</span>
+            <span className="font-mono text-indigo-400 font-bold shrink-0">Grupos por intención</span>
           </div>
         </div>
 
@@ -144,7 +84,7 @@ export const CampaignOverview: React.FC<CampaignOverviewProps> = ({ campaign, on
                 <span>Configuración de Campaña</span>
               </span>
               <span className="text-[10px] font-mono bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/20 font-bold">
-                100% Blindada
+                Configuración propuesta
               </span>
             </div>
 
@@ -192,59 +132,14 @@ export const CampaignOverview: React.FC<CampaignOverviewProps> = ({ campaign, on
           </div>
         </div>
 
-        {/* TILE 3 (col-span-12 lg:col-span-5): Quality Score & Ad Strength Certified Tile */}
-        <div className="md:col-span-12 lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center space-x-1.5">
-                <BarChart3 className="w-3.5 h-3.5 text-amber-400" />
-                <span>Auditoría de Algoritmo Quality Score</span>
-              </span>
-              <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                {qs.predictedScore}/10
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              <div className="bg-slate-950/70 border border-slate-800 p-3 rounded-xl flex items-center justify-between text-xs">
-                <div>
-                  <div className="font-semibold text-slate-200">CTR Esperado (Expected CTR)</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">Basado en hooks y números de alto contraste</div>
-                </div>
-                <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/20 shrink-0">
-                  {qs.expectedCtr}
-                </span>
-              </div>
-
-              <div className="bg-slate-950/70 border border-slate-800 p-3 rounded-xl flex items-center justify-between text-xs">
-                <div>
-                  <div className="font-semibold text-slate-200">Relevancia del Anuncio</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">STAG con concordancia en titulares</div>
-                </div>
-                <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/20 shrink-0">
-                  {qs.adRelevance}
-                </span>
-              </div>
-
-              <div className="bg-slate-950/70 border border-slate-800 p-3 rounded-xl flex items-center justify-between text-xs">
-                <div>
-                  <div className="font-semibold text-slate-200">Experiencia en Landing Page</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">Message Match entre H1 y anuncios</div>
-                </div>
-                <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/20 shrink-0">
-                  {qs.landingPageExperience}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between">
-            <span className="text-xs text-slate-400">Eficacia del Anuncio:</span>
-            <span className="text-xs font-bold text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded border border-amber-500/20">
-              Excelente (15 Titulares / 4 Descripciones)
-            </span>
-          </div>
-        </div>
+        <section className="md:col-span-12 lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-6">
+          <h3 className="text-sm font-bold text-white">Contenido de la propuesta</h3>
+          <ul className="mt-4 space-y-2 text-sm text-slate-300">
+            <li>{campaign.adGroups.length} grupos de anuncios</li>
+            <li>{campaign.adGroups.reduce((count, group) => count + group.ads.length, 0)} anuncios responsivos</li>
+            {firstAd && <li>Primer anuncio: {firstAd.headlines.length} titulares y {firstAd.descriptions.length} descripciones</li>}
+          </ul>
+        </section>
 
         {/* TILE 4 (col-span-12 lg:col-span-7): Live RSA Creative Output Deck & SERP Preview */}
         <div className="md:col-span-12 lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between">
@@ -380,7 +275,7 @@ export const CampaignOverview: React.FC<CampaignOverviewProps> = ({ campaign, on
                 <span>Consent Mode v2 & Conversiones Mejoradas:</span>
               </div>
               <p className="text-[11px] text-slate-300 leading-relaxed">
-                Rastreo conforme a privacidad con hash SHA-256 de leads para recuperar un 15% de conversiones perdidas en iOS/Safari.
+                Rastreo conforme a privacidad con hash SHA-256 de leads.
               </p>
             </div>
           </div>

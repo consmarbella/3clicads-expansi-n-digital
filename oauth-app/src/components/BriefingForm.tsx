@@ -9,7 +9,6 @@ interface BriefingFormProps {
   initialBrief?: BriefInput;
   onClose?: () => void;
   error?: string | null;
-  onInstantGenerate?: (brief: BriefInput) => void;
 }
 
 export const BriefingForm: React.FC<BriefingFormProps> = ({
@@ -18,7 +17,6 @@ export const BriefingForm: React.FC<BriefingFormProps> = ({
   initialBrief,
   onClose,
   error,
-  onInstantGenerate,
 }) => {
   const [formData, setFormData] = useState<BriefInput>(
     initialBrief || {
@@ -322,36 +320,11 @@ export const BriefingForm: React.FC<BriefingFormProps> = ({
               <span>Aviso de Generación AI</span>
             </div>
             <p className="leading-relaxed text-red-200/90">{error}</p>
-            {onInstantGenerate && (
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={() => onInstantGenerate(formData)}
-                  className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold flex items-center gap-2 transition-all cursor-pointer shadow-md"
-                >
-                  <Zap className="w-3.5 h-3.5 fill-slate-950" />
-                  <span>Generar Inmediatamente con Motor Certificado Local (Sin Esperas)</span>
-                </button>
-              </div>
-            )}
           </div>
         )}
 
         {/* Submit Action Buttons */}
         <div className="pt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          {onInstantGenerate && (
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={() => onInstantGenerate(formData)}
-              className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 font-semibold text-xs transition-all flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50"
-              title="Generación instantánea y determinista sin depender de APIs externas"
-            >
-              <Zap className="w-4 h-4 text-amber-400" />
-              <span>Generar con Motor Local (Instantáneo)</span>
-            </button>
-          )}
-
           <button
             type="submit"
             disabled={isLoading}
@@ -360,12 +333,12 @@ export const BriefingForm: React.FC<BriefingFormProps> = ({
             {isLoading ? (
               <>
                 <div className="w-5 h-5 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
-                <span>Ejecutando Análisis Estratégico AI...</span>
+                <span>Generando propuesta…</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-5 h-5 text-slate-950" />
-                <span>Generar Arquitectura de Campaña $50M+</span>
+                <span>Generar campaña</span>
               </>
             )}
           </button>
