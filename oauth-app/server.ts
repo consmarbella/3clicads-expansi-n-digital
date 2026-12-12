@@ -1,7 +1,6 @@
 import express from "express";
 import { randomUUID, randomBytes, hkdfSync, createCipheriv, createDecipheriv } from "node:crypto";
 import path from "path";
-import { fileURLToPath } from "url";
 import "dotenv/config";
 import cookieParser from "cookie-parser";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -19,8 +18,7 @@ import type {
 import { toGenerationSpec } from "./src/utils/generationSpecBridge.js";
 import { resolveBillableUnitMicros } from "./src/utils/googleAdsManualSearchAdapter.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const __dirname = process.cwd();
 
 const app = express();
 const PORT = 3000;
@@ -778,7 +776,7 @@ app.get("/api/google-ads/env-status", (req, res) => {
   const clientId = process.env.GOOGLE_ADS_CLIENT_ID || "";
   const clientSecret = process.env.GOOGLE_ADS_CLIENT_SECRET || "";
   const devToken = process.env.GOOGLE_ADS_DEVELOPER_TOKEN || "";
-  const redirectUri = process.env.GOOGLE_ADS_REDIRECT_URI || CANONICAL_REDIRECT_URI;
+  const redirectUri = CANONICAL_REDIRECT_URI;
   const loginCustomerId = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID || "";
 
   const missingVariables: string[] = [];
@@ -800,7 +798,7 @@ app.get("/api/google-ads/env-status", (req, res) => {
       },
       GOOGLE_ADS_CLIENT_SECRET: {
         configured: !!clientSecret,
-        preview: clientSecret ? `****${clientSecret.slice(-4)}` : "",
+        preview: clientSecret ? "Configurado" : "",
         required: true,
         label: "OAuth Client Secret (Google Cloud)",
         help: "Secreto de cliente Web de Google Cloud Console.",
@@ -814,14 +812,14 @@ app.get("/api/google-ads/env-status", (req, res) => {
       },
       GOOGLE_ADS_DEVELOPER_TOKEN: {
         configured: !!devToken,
-        preview: devToken ? `****${devToken.slice(-4)}` : "",
+        preview: devToken ? "Configurado" : "",
         required: true,
         label: "Developer Token (Google Ads MCC)",
         help: "Obligatorio para interactuar con la API de Google Ads y mutar presupuestos/campañas.",
       },
       GOOGLE_ADS_LOGIN_CUSTOMER_ID: {
         configured: !!loginCustomerId,
-        preview: loginCustomerId || "",
+        preview: loginCustomerId ? "Configurado" : "",
         required: false,
         label: "Login Customer ID (MCC opcional)",
         help: "ID de la cuenta administradora si operas como MCC.",
@@ -844,17 +842,10 @@ app.get("/api/google-oauth/start", (req, res) => {
     // URI canónica única: GOOGLE_ADS_REDIRECT_URI (ver .env.example). Solo se acepta
     // redirect_uri del query si coincide con la allowlist (env/APP_URL/host) para
     // evitar redirect_uri_mismatch por typos en el frontend.
-    const queryRedirectUri = (req.query.redirect_uri as string)?.trim() || "";
-    const appUrlRedirect = process.env.APP_URL ? `${process.env.APP_URL.replace(/\/+$/, "")}/auth/callback` : null;
-    const envRedirect = (process.env.GOOGLE_ADS_REDIRECT_URI?.trim()) || CANONICAL_REDIRECT_URI;
-    const hostRedirect = `${req.protocol}://${req.get("host")}/auth/callback`;
-
-    const allowedRedirectUris = new Set(
-      [envRedirect, appUrlRedirect, hostRedirect].filter(Boolean) as string[]
-    );
-    const redirectUri =
-      (queryRedirectUri && allowedRedirectUris.has(queryRedirectUri) ? queryRedirectUri : null) ||
-      envRedirect;
+    const redirectUri = CANONICAL_REDIRECT_URI;
+    const envRedirect = CANONICAL_REDIRECT_URI;
+    const appUrlRedirect = CANONICAL_REDIRECT_URI;
+    const hostRedirect = CANONICAL_REDIRECT_URI;
 
     const stateObj = {
       nonce: randomUUID(),
@@ -1101,7 +1092,7 @@ const handleOAuthCallback = async (req: express.Request, res: express.Response) 
   const { code, error, error_description } = req.query;
 
   if (error) {
-    const errMsg = (error_description || error) as string;
+    const errMsg = "Google no completó la autorización. Vuelve a conectar la cuenta.";
     return res.send(`
       <!DOCTYPE html>
       <html>
@@ -1152,14 +1143,11 @@ const handleOAuthCallback = async (req: express.Request, res: express.Response) 
   }
 
   try {
-    let redirectUri = process.env.GOOGLE_ADS_REDIRECT_URI || `${req.protocol}://${req.get("host")}/auth/callback`;
-    if (req.query.state) {
-      try {
-        const decodedState = JSON.parse(Buffer.from(req.query.state as string, "base64").toString("utf-8"));
-        if (decodedState.redirectUri) {
-          redirectUri = decodedState.redirectUri;
-        }
-      } catch {}
+    const redirectUri = CANONICAL_REDIRECT_URI;
+    const state = JSON.parse(Buffer.from(req.query.state as string, "base64").toString("utf8"));
+    if (state.redirectUri !== redirectUri || !Number.isFinite(state.timestamp) ||
+        Date.now() - state.timestamp > 10 * 60 * 1000 || state.timestamp > Date.now() + 5000) {
+      return res.status(400).send("Estado OAuth inválido o expirado.");
     }
 
     // Exchange authorization code for OAuth tokens
@@ -1215,7 +1203,7 @@ const handleOAuthCallback = async (req: express.Request, res: express.Response) 
             <div style="width: 56px; height: 56px; border-radius: 50%; background: rgba(16,185,129,0.15); display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem; color: #10b981; font-size: 28px;">✓</div>
             <h2 style="margin: 0 0 0.5rem; font-size: 1.25rem; font-weight: 600; color: #f8fafc;">¡Google Ads Vinculado!</h2>
             <p style="color: #94a3b8; font-size: 0.875rem; margin: 0 0 1.5rem; line-height: 1.5;">
-              Cuenta vinculada correctamente: <strong style="color: #38bdf8;">${userInfo?.email || "Google Account"}</strong>.<br/>
+              Cuenta vinculada correctamente: <strong style="color: #38bdf8;">Cuenta autorizada</strong>.<br/>
               Regresando al panel de campaña...
             </p>
             <div style="color: #64748b; font-size: 0.75rem; margin-bottom: 1.25rem;">Esta ventana se cerrará en <span id="countdown">3</span> segundos...</div>
@@ -1225,7 +1213,7 @@ const handleOAuthCallback = async (req: express.Request, res: express.Response) 
             const authPayload = {
               type: 'GOOGLE_ADS_AUTH_SUCCESS',
               sessionId: '${sessionId}',
-              user: ${JSON.stringify(userInfo || null)}
+              user: ${JSON.stringify(userInfo ? {email: userInfo.email, name: userInfo.name, picture: userInfo.picture} : null).replace(/</g, "\\u003c")}
             };
             try {
               localStorage.setItem('gads_session_id', '${sessionId}');
@@ -1262,10 +1250,10 @@ const handleOAuthCallback = async (req: express.Request, res: express.Response) 
           <div style="background: #0f172a; padding: 2.5rem; border-radius: 1.25rem; border: 1px solid #7f1d1d; text-align: center; max-width: 440px;">
             <div style="font-size: 2.5rem; margin-bottom: 1rem;">⚠️</div>
             <h3 style="color: #ef4444; margin: 0 0 0.5rem; font-size: 1.25rem;">Fallo al Intercambiar Tokens</h3>
-            <p style="color: #94a3b8; font-size: 0.875rem; margin-bottom: 1.5rem; line-height: 1.5;">${err.message}</p>
+            <p style="color: #94a3b8; font-size: 0.875rem; margin-bottom: 1.5rem; line-height: 1.5;">No se pudo completar la autorización.</p>
             <script>
               if (window.opener && !window.opener.closed) {
-                window.opener.postMessage({ type: 'GOOGLE_ADS_AUTH_ERROR', error: ${JSON.stringify(err.message)} }, window.location.origin);
+                window.opener.postMessage({ type: 'GOOGLE_ADS_AUTH_ERROR', error: "No se pudo completar la autorización." }, window.location.origin);
               }
             </script>
           </div>
