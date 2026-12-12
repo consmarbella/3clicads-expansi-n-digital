@@ -43,6 +43,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBrief, onOpenExport, hasCa
             <span>{hasCampaign ? "Nuevo Brief / Editar" : "Iniciar Configuración"}</span>
           </button>
 
+          {hasCampaign && campaignData && (
+            <DirectApiPublishButton campaignData={campaignData} />
+          )}
+
           {hasCampaign && (
             <button
               id="btn-export-top"
@@ -50,13 +54,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBrief, onOpenExport, hasCa
               className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition-all border border-indigo-400/30 shadow-md shadow-indigo-600/25 cursor-pointer"
             >
               <FileCode className="w-4 h-4 text-indigo-200" />
-              <span>Exportar Kit (CSV/JSON)</span>
+              <span>Exportar</span>
             </button>
           )}
 
-          {hasCampaign && campaignData && (
-            <DirectApiPublishButton campaignData={campaignData} />
-          )}
         </div>
       </div>
     </header>

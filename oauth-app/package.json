@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build --outDir ../dist/oauth --emptyOutDir",
-    "test": "tsx --test tests/complete-publish.test.ts",
+    "test": "tsx --test tests/complete-publish.test.ts tests/one-click-publish.test.ts",
     "lint": "tsc --noEmit",
     "dev": "vite"
   },

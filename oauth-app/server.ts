@@ -1545,7 +1545,7 @@ app.post("/api/google-ads/publish", async (req, res) => {
     }
 
     const cleanCustomerId = String(rawCustomerId).replace(/[^0-9]/g, "");
-    if (cleanCustomerId.length < 8 || cleanCustomerId.length > 12) {
+    if (cleanCustomerId.length !== 10) {
       return res.status(400).json({
         success: false,
         error: `El Customer ID "${rawCustomerId}" no tiene el formato numérico válido de Google Ads (ej: 123-456-7890).`,
@@ -1760,7 +1760,18 @@ app.post("/api/google-ads/publish", async (req, res) => {
         googleError: validation.data?.error || null, requestId: gadsRequestId(validation.data),
         correctionsApplied, omittedItems, stages: [] });
     }
-    const { ok: bulkOk, status: bulkStatus, data: bulkData } = isValidateOnly ? validation : await postBulk(false);
+    let mutation;
+    try {
+      mutation = isValidateOnly ? validation : await postBulk(false);
+    } catch {
+      return res.status(502).json({ success: false, verificationPending: true,
+        error: "Se perdió la conexión durante la publicación. Revisa la cuenta por nombre de campaña antes de reintentar." });
+    }
+    const { ok: bulkOk, status: bulkStatus, data: bulkData } = mutation;
+    if (!isValidateOnly && (bulkStatus >= 500 || bulkStatus === 408)) {
+      return res.status(502).json({ success: false, verificationPending: true, requestId: gadsRequestId(bulkData),
+        error: "Google Ads no confirmó el resultado. Revisa la cuenta por nombre de campaña antes de reintentar." });
+    }
     const bulkRequestId = gadsRequestId(bulkData);
     console.log("[Google Ads] bulk mutate:", JSON.stringify({ ops: bulk.mutateOperations.length, ok: bulkOk, status: bulkStatus }));
 

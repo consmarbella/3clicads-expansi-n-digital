@@ -95,6 +95,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
   const [publishSuccess, setPublishSuccess] = useState<any | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [validatedOperations, setValidatedOperations] = useState<number | null>(null);
+  const [verificationPending, setVerificationPending] = useState(false);
   const [publishDetails, setPublishDetails] = useState<any | null>(null);
 
   // Check auth session and env variables on mount or modal open
@@ -251,7 +252,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
       const data = await res.json();
       if (data.success && Array.isArray(data.accounts)) {
         setAccounts(data.accounts);
-        if (data.accounts.length > 0 && !selectedCustomerId) {
+        if (data.accounts.length === 1 && !selectedCustomerId) {
           setSelectedCustomerId(data.accounts[0].customerId);
         }
       } else {
@@ -436,9 +437,9 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
     // el debug "Listo para publicar" y el payload nunca diverjan.
     const normalizedManualId = manualCustomerId.replace(/[^0-9]/g, "");
     const normalizedSelectedId = selectedCustomerId.replace(/[^0-9]/g, "");
-    const finalCustomerId = isManualInput ? normalizedManualId : (normalizedSelectedId || normalizedManualId);
+    const finalCustomerId = isManualInput ? normalizedManualId : normalizedSelectedId;
 
-    if (!finalCustomerId || finalCustomerId.length < 8) {
+    if (finalCustomerId.length !== 10) {
       setPublishError("Por favor ingresa o selecciona un Customer ID válido de Google Ads (10 dígitos).");
       return;
     }
@@ -479,14 +480,17 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
       if (!res.ok || !data.success) {
         const errorMsg = data.error || "Ocurrió un error al publicar la campaña en Google Ads.";
         setPublishError(errorMsg);
-        setPublishDetails(data.googleDetails || null);
+        setPublishDetails(data.googleDetails ?? data.googleError ?? data.blockingIssues ?? data.omittedItems ?? null);
+        if (!validateOnly && data.verificationPending) setVerificationPending(true);
       } else if (validateOnly) {
         setValidatedOperations(data.operationsSent);
       } else {
         setPublishSuccess(data);
       }
     } catch (err: any) {
-      setPublishError(err.message || "Error de red al conectar con el servidor.");
+      if (!validateOnly) setVerificationPending(true);
+      setPublishError(validateOnly ? (err.message || "No se pudo validar la campaña.")
+        : "Se perdió la confirmación. Revisa el estado de la campaña en Google Ads antes de reintentar.");
     } finally {
       setIsPublishing(false);
     }
@@ -509,17 +513,17 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
   // Normalized Customer ID (digits only)
   const normalizedManualId = manualCustomerId.replace(/[^0-9]/g, "");
   const normalizedSelectedId = selectedCustomerId.replace(/[^0-9]/g, "");
-  const effectiveCustomerId = isManualInput ? normalizedManualId : (normalizedSelectedId || normalizedManualId);
-  const isValidCustomer = effectiveCustomerId.length >= 8 && effectiveCustomerId.length <= 12;
+  const effectiveCustomerId = isManualInput ? normalizedManualId : normalizedSelectedId;
+  const isValidCustomer = effectiveCustomerId.length === 10;
 
   // Debug disabled reasons for user transparency
   const publishDisabledReasons: string[] = [];
   if (isPublishing) publishDisabledReasons.push("Publicación en progreso");
   if (!isAuthenticated) publishDisabledReasons.push("Requiere autenticación OAuth en Paso 1");
   if (!effectiveCustomerId) publishDisabledReasons.push("Customer ID vacío");
-  else if (!isValidCustomer) publishDisabledReasons.push("Customer ID incompleto (debe tener entre 8 y 12 dígitos)");
+  else if (!isValidCustomer) publishDisabledReasons.push("El ID de cliente debe tener 10 dígitos");
 
-  const isPublishDisabled = isPublishing || !isAuthenticated || !isValidCustomer;
+  const isPublishDisabled = isPublishing || !isAuthenticated || !isValidCustomer || Boolean(publishSuccess) || verificationPending;
 
   return (
     <div
@@ -1148,6 +1152,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                       onChange={(e) => setSelectedCustomerId(e.target.value)}
                       className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
                     >
+                      <option value="" disabled>Selecciona la cuenta de destino</option>
                       {accounts.map((acc) => (
                         <option key={acc.customerId} value={acc.customerId}>
                           {acc.name} ({acc.id})
@@ -1165,7 +1170,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                     3
                   </div>
                   <h4 className="text-sm font-semibold text-slate-200">
-                    Garantías de Publicación Segura
+                    Crear campaña pausada
                   </h4>
                 </div>
 
@@ -1304,7 +1309,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                   ) : (
                     <>
                       <Send className="w-4 h-4" />
-                      <span>Publicar Campaña en Google Ads (Estado PAUSED)</span>
+                      <span>{publishSuccess ? "Campaña creada" : "Crear campaña pausada en Google Ads"}</span>
                     </>
                   )}
                 </button>
