@@ -295,8 +295,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
     setAuthError(null);
     setManualExchangeError(null);
     try {
-      const targetUri = getTargetRedirectUri();
-      const res = await fetch(`/oauth/api/google-oauth/start?json=true&redirect_uri=${encodeURIComponent(targetUri)}`);
+      const res = await fetch(`/oauth/api/google-oauth/start?json=true&origin=${encodeURIComponent(window.location.origin)}`);
       if (!res.ok) {
         const errData = await res.json();
         throw new Error(errData.error || "No se pudo iniciar el flujo de autenticación OAuth.");

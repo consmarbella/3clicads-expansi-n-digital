@@ -32,8 +32,8 @@ app.use((req, _res, next) => {
   }
   next();
 });
-const CANONICAL_APP_URL = "https://www.3clicads.com/oauth";
-const CANONICAL_REDIRECT_URI = CANONICAL_APP_URL + "/auth/callback";
+const CANONICAL_REDIRECT_URI = process.env.GOOGLE_ADS_REDIRECT_URI?.trim()
+  || "https://www.3clicads.com/oauth/auth/callback";
 
 // In-Memory store for active authenticated Google Ads OAuth sessions
 interface GoogleAdsSession {
@@ -785,13 +785,17 @@ app.get("/api/google-oauth/start", (req, res) => {
       });
     }
 
-    // URI canónica única: GOOGLE_ADS_REDIRECT_URI (ver .env.example). Solo se acepta
-    // redirect_uri del query si coincide con la allowlist (env/APP_URL/host) para
-    // evitar redirect_uri_mismatch por typos en el frontend.
+    // Only the server configuration selects the registered callback.
+    const callback = new URL(CANONICAL_REDIRECT_URI);
+    if (callback.protocol !== "https:" || callback.pathname !== "/oauth/auth/callback" ||
+        callback.username || callback.password || callback.search || callback.hash) {
+      return res.status(503).json({ success: false, error: "La URI OAuth del servidor no es válida." });
+    }
+    if (typeof req.query.origin === "string" && req.query.origin !== callback.origin) {
+      return res.status(409).json({ success: false,
+        error: "Este entorno requiere una URI de retorno registrada en Google Cloud que use su mismo dominio." });
+    }
     const redirectUri = CANONICAL_REDIRECT_URI;
-    const envRedirect = CANONICAL_REDIRECT_URI;
-    const appUrlRedirect = CANONICAL_REDIRECT_URI;
-    const hostRedirect = CANONICAL_REDIRECT_URI;
 
     const stateObj = {
       nonce: randomUUID(),
@@ -820,9 +824,9 @@ app.get("/api/google-oauth/start", (req, res) => {
         url: authUrl,
         redirectUri,
         availableRedirectUris: {
-          appUrl: appUrlRedirect,
-          envConfigured: envRedirect,
-          hostUrl: hostRedirect,
+          appUrl: redirectUri,
+          envConfigured: redirectUri,
+          hostUrl: redirectUri,
           customVercel: CANONICAL_REDIRECT_URI,
         },
       });
