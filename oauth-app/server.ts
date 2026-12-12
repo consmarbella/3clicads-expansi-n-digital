@@ -8,6 +8,7 @@ import {
   DEFAULT_SPEC_CONFIG,
   runPreflight,
   toBulkMutateRequest,
+  validateAndNormalizeRSA,
 } from "./src/utils/google-ads-search-manual-cpc-spec-v3.js";
 import type {
   MutationRequest,
@@ -221,22 +222,25 @@ YOU HOLD ELITE CERTIFICATIONS:
 CORE GOOGLE ADS CERTIFIED MANDATES:
 
 1. QUALITY SCORE (1-10) MASTERY:
-   Every campaign structure is calibrated for 9/10 to 10/10 Quality Score:
+   Align campaign structure with the factors that Google evaluates:
    - Expected CTR (CTR Esperado): High-impact hooks, emotional & rational balance, numbers, social proof, high contrast with SERP competitors.
    - Ad Relevance (Relevancia del Anuncio): Extreme alignment between intent keywords, ad headlines (at least 3-4 headlines carrying exact core queries), and user search intent.
    - Landing Page Experience (Experiencia en la Página): Intent-matched messaging, transparent value prop, fast conversion paths, mobile optimization.
 
 2. AD STRENGTH (EFICACIA DEL ANUNCIO) "EXCELENTE" RIGOROUS COMPLIANCE:
-   - EXACTLY 15 Headlines per ad (strictly ≤ 30 characters each).
+   - Aim for 15 distinct headlines per ad (3 to 15, at most 30 characters each).
      * 4 Search-Term Anchors (exact queries users type)
      * 4 Pain-Point Solvers & Risk Reversals (e.g., Sin Costos Ocultos, Garantía Total)
      * 4 Social Proof & Authority Triggers (e.g., +15 Años, Líderes Certificados)
      * 3 High-Urgency Call-To-Actions (e.g., Agenda Hoy Mismo, Consulta Sin Costo)
-   - EXACTLY 4 Descriptions per ad (strictly ≤ 90 characters each).
+   - Aim for 4 distinct descriptions per ad (2 to 4, at most 90 characters each).
      * Diverse angles: Problem + Solution + Risk Reversal + Direct CTA.
    - Display Paths: 2 relevant keyword slugs (≤ 15 chars each).
    - NO Dynamic Keyword Insertion {KeyWord:...} placeholders — write real, persuasive, high-converting copy.
    - NO spammy punctuation (no "!!!" or "???"), no unverified superlatives without disclaimer, no random ALL CAPS.
+   - Do not invent guarantees, credentials, years, prices or performance. Use only landing URLs supplied in the brief.
+   - Include a sitelink only when a distinct and relevant landing URL was supplied. Include both optional descriptions or neither.
+   - Use structured snippets only when the brief supports 3 to 10 distinct values, each at most 25 characters.
 
 3. SINGLE-THEME AD GROUP (STAG) ARCHITECTURE:
    - Separate Ad Groups strictly by User Intent (e.g. "Transaccional / Urgencia", "Comercial / Comparativa", "Servicio Específico").
@@ -286,11 +290,23 @@ app.post("/api/generate-campaign", async (req, res) => {
       return res.status(400).json({ error: "Missing required campaign parameters (Business Name, Main Product, Location)." });
     }
 
+    const landingUrls = new Set<string>();
+    const additionalUrls = Array.from(String(customNotes ?? "").matchAll(/https?:\/\/[^\s<>"']+/g), ([url]) => url);
+    for (const candidate of [website, ...additionalUrls]) {
+      try {
+        const url = new URL(candidate ?? "");
+        if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password) landingUrls.add(url.href);
+      } catch { /* The brief may contain incomplete URLs. */ }
+    }
+    const primaryUrl = landingUrls.values().next().value;
+    if (!primaryUrl) return res.status(400).json({ error: "El briefing requiere una URL final HTTP o HTTPS válida." });
+
     const userPrompt = `
 REALIZA UN ANÁLISIS ESTRATÉGICO PROFUNDO Y GENERA LA ESTRUCTURA COMPLETA DE GOOGLE ADS EN FORMATO JSON PARA ESTE NEGOCIO:
 
 - Nombre del Negocio: ${businessName}
-- Sitio Web: ${website || "No provisto (asumir landing optimizada de alta conversión)"}
+- Sitio Web: ${primaryUrl}
+- URLs finales disponibles: ${JSON.stringify([...landingUrls])}
 - Servicio/Producto Principal: ${mainProduct}
 - Ubicación (Ciudad/País): ${location}
 - Presupuesto Diario (USD): ${dailyBudget || 150}
@@ -418,13 +434,26 @@ Devuelve la respuesta strictly en formato JSON según el esquema especificado.
                   type: Type.OBJECT,
                   properties: {
                     text: { type: Type.STRING, description: "Max 25 characters" },
+                    finalUrl: { type: Type.STRING, description: "A distinct landing URL explicitly provided in the brief" },
                     description1: { type: Type.STRING, description: "Max 35 characters" },
                     description2: { type: Type.STRING, description: "Max 35 characters" },
                   },
-                  required: ["text", "description1", "description2"],
+                  required: ["text", "finalUrl"],
                 },
               },
               callouts: { type: Type.ARRAY, items: { type: Type.STRING } },
+              campaignNegativeKeywords: { type: Type.ARRAY, items: { type: Type.STRING } },
+              structuredSnippets: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    header: { type: Type.STRING, enum: ["Brands", "Types", "Models", "Service catalog", "Marcas", "Tipos", "Modelos", "Servicios"] },
+                    values: { type: Type.ARRAY, items: { type: Type.STRING }, minItems: 3, maxItems: 10 },
+                  },
+                  required: ["header", "values"],
+                },
+              },
               adGroups: {
                 type: Type.ARRAY,
                 items: {
@@ -439,6 +468,7 @@ Devuelve la respuesta strictly en formato JSON según el esquema especificado.
                       items: {
                         type: Type.OBJECT,
                         properties: {
+                          finalUrl: { type: Type.STRING, description: "One of the URLs provided in the brief" },
                           headlines: {
                             type: Type.ARRAY,
                             items: { type: Type.STRING },
@@ -485,41 +515,45 @@ Devuelve la respuesta strictly en formato JSON según el esquema especificado.
 
     // El schema del LLM no incluye website y el publish lo exige para finalUrls:
     // se estampa del brief (vía Gemini o engine, mismo valor).
-    if (!campaignData.website && website) campaignData.website = website;
+    campaignData.website = primaryUrl;
 
     // Sanitization & double safety for character limits
     if (campaignData.sitelinks && Array.isArray(campaignData.sitelinks)) {
-      campaignData.sitelinks = campaignData.sitelinks.slice(0, 4).map((s: any) => ({
+      const usedUrls = new Set<string>();
+      campaignData.sitelinks = campaignData.sitelinks.filter((s: any) => {
+        if (!landingUrls.has(s.finalUrl) || usedUrls.has(s.finalUrl) || s.finalUrl === primaryUrl) return false;
+        usedUrls.add(s.finalUrl);
+        return true;
+      }).map((s: any) => ({
         text: (s.text || "").slice(0, 25),
         description1: (s.description1 || "").slice(0, 35),
         description2: (s.description2 || "").slice(0, 35),
+        finalUrl: s.finalUrl,
       }));
     }
 
-    if (campaignData.adGroups && Array.isArray(campaignData.adGroups)) {
-      campaignData.adGroups.forEach((group: any) => {
-        if (group.ads && Array.isArray(group.ads)) {
-          group.ads.forEach((ad: any) => {
-            try {
-              const sanitized = sanitizeGoogleAdsPayload(ad.headlines || [], ad.descriptions || []);
-              ad.headlines = sanitized.cleanHeadlines;
-              ad.descriptions = sanitized.cleanDescriptions;
-            } catch {
-              ad.headlines = (ad.headlines || []).map((h: string) => String(h || "").slice(0, 30).trim()).filter(Boolean);
-              ad.descriptions = (ad.descriptions || []).map((d: string) => String(d || "").slice(0, 90).trim()).filter(Boolean);
-            }
-
-            ad.headlines = [...new Set(ad.headlines)].slice(0, 15);
-            ad.descriptions = [...new Set(ad.descriptions)].slice(0, 4);
-          });
-        }
-      });
-    }
-
-    if (!campaignData.adGroups?.length || campaignData.adGroups.some((group: any) =>
-      !group.ads?.length || group.ads.some((ad: any) => ad.headlines.length < 3 || ad.descriptions.length < 2)
-    )) {
+    if (!Array.isArray(campaignData.adGroups) || !campaignData.adGroups.length ||
+        campaignData.adGroups.some((group: any) => !Array.isArray(group.ads) || !group.ads.length)) {
       return res.status(422).json({ error: "La generación no produjo anuncios válidos. Ajusta el briefing y vuelve a intentarlo." });
+    }
+    const cfg = { ...DEFAULT_SPEC_CONFIG, rsa: { ...DEFAULT_SPEC_CONFIG.rsa, truncateText: false } };
+    const textAssets = (values: unknown) => Array.isArray(values)
+      ? values.filter((value): value is string => typeof value === "string").map(text => ({ text })) : [];
+    for (const group of campaignData.adGroups) {
+      for (const ad of group.ads) {
+        const finalUrl = landingUrls.has(ad.finalUrl) ? ad.finalUrl : primaryUrl;
+        const { ad: validated } = validateAndNormalizeRSA({
+          finalUrls: [finalUrl], headlines: textAssets(ad.headlines), descriptions: textAssets(ad.descriptions),
+          path1: ad.path1, path2: ad.path2,
+        }, { cfg, issues: [] });
+        if (!validated) return res.status(422).json({
+          error: `El grupo «${group.name}» necesita 3 titulares y 2 descripciones válidos y diferentes. Vuelve a generar la campaña.`,
+        });
+        Object.assign(ad, {
+          finalUrl, path1: validated.path1 ?? "", path2: validated.path2 ?? "",
+          headlines: validated.headlines.map(item => item.text), descriptions: validated.descriptions.map(item => item.text),
+        });
+      }
     }
 
     delete campaignData.qualityScoreAudit;
@@ -1736,6 +1770,7 @@ app.post("/api/google-ads/publish", async (req, res) => {
         validateOnly: true,
         success: bulkOk,
         publishable: bulkOk,
+        error: bulkOk ? undefined : gadsErrorMsg(bulkData, "Google Ads rechazó la validación."),
         customerId: cleanCustomerId,
         currencyCode,
         operationsSent: bulk.mutateOperations.length,

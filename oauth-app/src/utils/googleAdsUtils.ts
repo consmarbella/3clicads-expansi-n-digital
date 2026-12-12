@@ -1,4 +1,6 @@
-import { CampaignStrategy, Sitelink } from "../types";
+import type { CampaignStrategy, Sitelink } from "../types.js";
+import { parseCriterion } from "./googleAdsCompat.js";
+import { charLen } from "./google-ads-search-manual-cpc-spec-v3.js";
 
 export interface ValidationItem {
   text: string;
@@ -10,7 +12,7 @@ export interface ValidationItem {
 
 export function validateHeadline(text: string): ValidationItem {
   const maxAllowed = 30;
-  const charCount = text.length;
+  const charCount = charLen(text);
   const hasDKI = /{KeyWord:?/i.test(text);
   return {
     text,
@@ -23,7 +25,7 @@ export function validateHeadline(text: string): ValidationItem {
 
 export function validateDescription(text: string): ValidationItem {
   const maxAllowed = 90;
-  const charCount = text.length;
+  const charCount = charLen(text);
   const hasDKI = /{KeyWord:?/i.test(text);
   return {
     text,
@@ -63,142 +65,78 @@ export function sanitizeGoogleAdsPayload(
 }
 
 export function validateSitelink(sitelink: Sitelink) {
+  const textCount = charLen(sitelink.text.trim());
+  const desc1Count = charLen(sitelink.description1.trim());
+  const desc2Count = charLen(sitelink.description2.trim());
+  const textValid = textCount > 0 && textCount <= 25;
+  const desc1Valid = desc1Count <= 35;
+  const desc2Valid = desc2Count <= 35;
   return {
-    textValid: sitelink.text.length <= 25,
-    textCount: sitelink.text.length,
-    desc1Valid: sitelink.description1.length <= 35,
-    desc1Count: sitelink.description1.length,
-    desc2Valid: sitelink.description2.length <= 35,
-    desc2Count: sitelink.description2.length,
-    isFullyValid:
-      sitelink.text.length <= 25 &&
-      sitelink.description1.length <= 35 &&
-      sitelink.description2.length <= 35,
+    textValid, textCount, desc1Valid, desc1Count, desc2Valid, desc2Count,
+    isFullyValid: textValid && desc1Valid && desc2Valid && Boolean(desc1Count) === Boolean(desc2Count),
   };
 }
 
 export function exportToGoogleAdsEditorCSV(campaign: CampaignStrategy): string {
-  const rows: string[][] = [];
-
-  // CSV Headers for Google Ads Editor (Responsive Search Ads & Keywords)
-  rows.push([
-    "Campaign",
-    "Ad Group",
-    "Action",
-    "Status",
-    "Criterion Type",
-    "Keyword / Headline 1",
-    "Match Type / Headline 2",
-    "Headline 3",
-    "Headline 4",
-    "Headline 5",
-    "Headline 6",
-    "Headline 7",
-    "Headline 8",
-    "Headline 9",
-    "Headline 10",
-    "Headline 11",
-    "Headline 12",
-    "Headline 13",
-    "Headline 14",
-    "Headline 15",
-    "Description 1",
-    "Description 2",
-    "Description 3",
-    "Description 4",
-    "Path 1",
-    "Path 2",
-  ]);
-
-  const campName = `"${campaign.campaignName.replace(/"/g, '""')}"`;
-
-  // Process Ad Groups, Ads & Keywords
-  campaign.adGroups.forEach((group) => {
-    const groupName = `"${group.name.replace(/"/g, '""')}"`;
-
-    // Add Ad Row
-    group.ads.forEach((ad) => {
-      const row: string[] = [
-        campName,
-        groupName,
-        "Add",
-        "Enabled",
-        "Responsive search ad",
-      ];
-
-      // Add 15 Headlines
-      for (let i = 0; i < 15; i++) {
-        const headline = ad.headlines[i] || "";
-        row.push(`"${headline.replace(/"/g, '""')}"`);
-      }
-
-      // Add 4 Descriptions
-      for (let i = 0; i < 4; i++) {
-        const desc = ad.descriptions[i] || "";
-        row.push(`"${desc.replace(/"/g, '""')}"`);
-      }
-
-      // Paths
-      row.push(`"${(ad.path1 || "").replace(/"/g, '""')}"`);
-      row.push(`"${(ad.path2 || "").replace(/"/g, '""')}"`);
-
-      rows.push(row);
-    });
-
-    // Add Keywords Rows
-    group.keywords.forEach((kw) => {
-      let cleanKw = kw.trim();
-      let matchType = "Phrase";
-      if (cleanKw.startsWith("[") && cleanKw.endsWith("]")) {
-        matchType = "Exact";
-        cleanKw = cleanKw.slice(1, -1);
-      } else if (cleanKw.startsWith('"') && cleanKw.endsWith('"')) {
-        matchType = "Phrase";
-        cleanKw = cleanKw.slice(1, -1);
-      } else if (cleanKw.startsWith("+")) {
-        matchType = "Broad";
-      }
-
-      const kwRow = [
-        campName,
-        groupName,
-        "Add",
-        "Enabled",
-        "Keyword",
-        `"${cleanKw.replace(/"/g, '""')}"`,
-        matchType,
-      ];
-      rows.push(kwRow);
-    });
-
-    // Add Negative Keywords Rows
-    group.negatives.forEach((neg) => {
-      let cleanNeg = neg.trim();
-      let matchType = "Phrase";
-      if (cleanNeg.startsWith("-[")) {
-        matchType = "Negative Exact";
-        cleanNeg = cleanNeg.replace(/^-\[/, "").replace(/\]$/, "");
-      } else if (cleanNeg.startsWith('-"')) {
-        matchType = "Negative Phrase";
-        cleanNeg = cleanNeg.replace(/^-"/, "").replace(/"$/, "");
-      } else {
-        cleanNeg = cleanNeg.replace(/^-/, "");
-      }
-
-      const negRow = [
-        campName,
-        groupName,
-        "Add",
-        "Enabled",
-        "Negative Keyword",
-        `"${cleanNeg.replace(/"/g, '""')}"`,
-        matchType,
-      ];
-      rows.push(negRow);
-    });
+  const headlineColumns = Array.from({ length: 15 }, (_, i) => "Headline " + (i + 1));
+  const descriptionColumns = Array.from({ length: 4 }, (_, i) => "Description " + (i + 1));
+  const columns = [
+    "Campaign", "Campaign Type", "Campaign Status", "Budget", "Bid Strategy Type",
+    "Ad Group", "Ad Group Status", "Ad Type", "Status", "Keyword", "Criterion Type",
+    "Location", "Link Text", "Callout Text", ...headlineColumns, ...descriptionColumns,
+    "Final URL", "Path 1", "Path 2",
+  ];
+  const rows: Record<string, string | number>[] = [];
+  const base = { Campaign: campaign.campaignName };
+  rows.push({
+    ...base, "Campaign Type": "Search", "Campaign Status": "Paused",
+    Budget: campaign.settings.dailyBudget, "Bid Strategy Type": "Manual CPC",
   });
 
-  return rows.map((r) => r.join(",")).join("\n");
+  for (const location of campaign.settings.targetLocations) rows.push({ ...base, Location: location });
+  for (const raw of campaign.campaignNegativeKeywords ?? []) {
+    const keyword = parseCriterion(raw);
+    if (!keyword) continue;
+    let notation = keyword.text;
+    if (keyword.matchType === "EXACT") notation = "[" + notation + "]";
+    if (keyword.matchType === "PHRASE") notation = '"' + notation + '"';
+    rows.push({ ...base, Keyword: notation, "Criterion Type": "Campaign negative" });
+  }
+
+  for (const group of campaign.adGroups) {
+    const groupFields = { ...base, "Ad Group": group.name };
+    rows.push({ ...groupFields, "Ad Group Status": "Enabled" });
+    for (const ad of group.ads) {
+      const row: Record<string, string> = {
+        ...groupFields, "Ad Type": "Responsive search ad", Status: "Enabled",
+        "Final URL": ad.finalUrl || group.finalUrl || campaign.website || "",
+        "Path 1": ad.path1, "Path 2": ad.path2,
+      };
+      headlineColumns.forEach((column, i) => { row[column] = ad.headlines[i] ?? ""; });
+      descriptionColumns.forEach((column, i) => { row[column] = ad.descriptions[i] ?? ""; });
+      rows.push(row);
+    }
+    for (const [keywords, negative] of [[group.keywords, false], [group.negatives, true]] as const) {
+      for (const raw of keywords) {
+        const keyword = parseCriterion(raw);
+        if (!keyword) continue;
+        const match = keyword.matchType.toLowerCase();
+        rows.push({ ...groupFields, Keyword: keyword.text, "Criterion Type": negative || keyword.negative ? "Negative " + match : match });
+      }
+    }
+  }
+
+  for (const sitelink of campaign.sitelinks) {
+    const url = sitelink.finalUrl || campaign.website;
+    if (url) rows.push({
+      ...base, "Link Text": sitelink.text, "Final URL": url,
+      "Description 1": sitelink.description1, "Description 2": sitelink.description2,
+    });
+  }
+  for (const callout of campaign.callouts) rows.push({ ...base, "Callout Text": callout });
+
+  const cell = (value: string | number = "") => '"' + String(value).replaceAll('"', '""') + '"';
+  return [columns.join(","), ...rows.map(row => columns.map(column => cell(row[column])).join(","))].join("\r\n");
 }
 
 export function downloadFile(filename: string, content: string, contentType: string) {

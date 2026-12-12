@@ -259,6 +259,7 @@ export default function App() {
               <ExtensionsVault
                 sitelinks={campaign.sitelinks}
                 callouts={campaign.callouts}
+                structuredSnippets={campaign.structuredSnippets}
                 onUpdateSitelinks={(updated) => setCampaign({ ...campaign, sitelinks: updated })}
                 onUpdateCallouts={(updated) => setCampaign({ ...campaign, callouts: updated })}
               />

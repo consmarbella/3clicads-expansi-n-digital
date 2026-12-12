@@ -1,10 +1,12 @@
 export interface Sitelink {
   text: string;
+  finalUrl?: string;
   description1: string;
   description2: string;
 }
 
 export interface Ad {
+  finalUrl?: string;
   headlines: string[];
   descriptions: string[];
   path1: string;
@@ -12,6 +14,7 @@ export interface Ad {
 }
 
 export interface AdGroup {
+  finalUrl?: string;
   name: string;
   userIntent: string; // e.g., 'Transaccional', 'Comercial', 'Informativo'
   keywords: string[];
@@ -82,6 +85,8 @@ export interface CampaignStrategy {
   settings: CampaignSettings;
   sitelinks: Sitelink[];
   callouts: string[];
+  structuredSnippets?: { header: string; values: string[] }[];
+  campaignNegativeKeywords?: string[];
   adGroups: AdGroup[];
   manualConfigInstructions: string[];
   // Google Ads Certified Architect additions:

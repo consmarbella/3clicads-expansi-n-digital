@@ -286,6 +286,17 @@ export function charLen(s: string): number {
   return n;
 }
 
+function truncateAdText(text: string, max: number): string {
+  let result = '';
+  let width = 0;
+  for (const character of text) {
+    width += charLen(character);
+    if (width > max) break;
+    result += character;
+  }
+  return result.trimEnd();
+}
+
 // ============================================================
 // 5. Validadores por entidad (corrigen, omiten o clasifican STRUCTURAL)
 // ============================================================
@@ -396,16 +407,21 @@ export function validateAndNormalizeRSA(
   const R = OFFICIAL.rsa;
   const clip = (arr: AdTextAssetSpec[], max: number, hardMax: number, field: string) => {
     const kept: AdTextAssetSpec[] = [];
+    const seen = new Set<string>();
     for (const h of arr) {
       const text = collapseWhitespace(h.text);
       if (!text) continue;
+      let normalized = text;
       if (charLen(text) > max) {
-        const t = ctx.cfg.rsa.truncateText ? [...text].slice(0, max).join('') : text;
         if (!ctx.cfg.rsa.truncateText) continue;
+        normalized = truncateAdText(text, max);
         ctx.issues.push(issue(field, `<= ${max} chars`, 'OFFICIAL', 'CONTENT',
-          'AdError.LINE_TOO_WIDE', 'normalized', text, t));
-        kept.push({ ...h, text: t });
-      } else kept.push({ ...h, text });
+          'AdError.LINE_TOO_WIDE', 'normalized', text, normalized));
+      }
+      const key = normalized.normalize('NFC').toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      kept.push({ ...h, text: normalized });
     }
     return kept.slice(0, hardMax);  // recorte al máximo permitido
   };
@@ -425,8 +441,8 @@ export function validateAndNormalizeRSA(
   return {
     ad: {
       finalUrls: [url], headlines, descriptions,
-      path1: a.path1 ? [...collapseWhitespace(a.path1)].slice(0, R.paths.maxChars).join('') : undefined,
-      path2: a.path2 ? [...collapseWhitespace(a.path2)].slice(0, R.paths.maxChars).join('') : undefined,
+      path1: a.path1 ? truncateAdText(collapseWhitespace(a.path1), R.paths.maxChars) : undefined,
+      path2: a.path2 ? truncateAdText(collapseWhitespace(a.path2), R.paths.maxChars) : undefined,
       status: a.status ?? 'PAUSED',
     },
   };
@@ -437,20 +453,27 @@ export function validateAndNormalizeAsset(a: AssetSpec, ctx: Ctx): { asset: Asse
   const omit = (reason: string) => ({ asset: null, omitted: { kind: 'asset' as const, ref: JSON.stringify(a).slice(0, 80), reason, errorCode: 'ASSET_INVALID' } });
   switch (a.type) {
     case 'SITELINK': {
-      const linkText = collapseWhitespace(a.linkText).slice(0, 25);  // [PLATFORM] verificar soporte
-      if (!linkText) return omit('link_text vacío');
+      const linkText = collapseWhitespace(a.linkText);
+      if (!linkText || charLen(linkText) > 25) return omit('El texto del enlace debe tener de 1 a 25 caracteres.');
       if (!/^https?:\/\/[^\s]+$/i.test(a.finalUrl)) return omit('final_url inválida');
+      const descriptionLine1 = collapseWhitespace(a.descriptionLine1 ?? '');
+      const descriptionLine2 = collapseWhitespace(a.descriptionLine2 ?? '');
+      if (Boolean(descriptionLine1) !== Boolean(descriptionLine2) || charLen(descriptionLine1) > 35 || charLen(descriptionLine2) > 35) {
+        return omit('Incluye las dos descripciones del enlace, cada una de hasta 35 caracteres, o deja ambas vacías.');
+      }
       return { asset: { ...a, linkText, finalUrl: a.finalUrl.trim(),
-        descriptionLine1: a.descriptionLine1?.slice(0, 35), descriptionLine2: a.descriptionLine2?.slice(0, 35) } };
+        descriptionLine1: descriptionLine1 || undefined, descriptionLine2: descriptionLine2 || undefined } };
     }
     case 'CALLOUT': {
-      const text = collapseWhitespace(a.text).slice(0, 25);          // [PLATFORM]
-      if (!text) return omit('texto vacío');
+      const text = collapseWhitespace(a.text);
+      if (!text || charLen(text) > 25) return omit('El texto destacado debe tener de 1 a 25 caracteres.');
       return { asset: { type: 'CALLOUT', text } };
     }
     case 'STRUCTURED_SNIPPET': {
-      const values = a.values.map(v => collapseWhitespace(v).slice(0, 25)).filter(Boolean);
-      if (!a.header || !values.length) return omit('header o values vacíos');
+      const values = [...new Set(a.values.map(collapseWhitespace).filter(Boolean))];
+      if (!a.header || values.length < 3 || values.length > 10 || values.some(value => charLen(value) > 25)) {
+        return omit('El fragmento requiere encabezado y de 3 a 10 valores de hasta 25 caracteres.');
+      }
       return { asset: { type: 'STRUCTURED_SNIPPET', header: a.header, values } };
     }
     case 'CALL': {

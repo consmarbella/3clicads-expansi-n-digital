@@ -223,7 +223,7 @@ ${campaign.strategicRationale}
             <div className="space-y-4">
               <div className="bg-amber-500/10 border border-amber-500/30 p-3 rounded-xl text-amber-200 font-sans text-xs">
                 <strong>¿Cómo usar este CSV?</strong> Abre Google Ads Editor en tu escritorio → Archivo → Importar →
-                Desde texto o archivo → Selecciona este archivo descargado. Importará todos los grupos, anuncios y palabras clave automáticamente.
+                Selecciona el archivo y revisa la asignación de columnas y los cambios propuestos. La campaña se exporta pausada. Los fragmentos estructurados se incluyen en la publicación por API.
               </div>
               <textarea
                 value={csvContent}

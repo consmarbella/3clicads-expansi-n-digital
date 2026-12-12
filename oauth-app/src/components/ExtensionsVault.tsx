@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import { Sitelink } from "../types";
+import type { CampaignStrategy, Sitelink } from "../types";
 import { validateSitelink } from "../utils/googleAdsUtils";
 import { Link2, MessageSquare, Plus, Trash2, Copy, Check, ShieldCheck } from "lucide-react";
 
 interface ExtensionsVaultProps {
   sitelinks: Sitelink[];
   callouts: string[];
+  structuredSnippets?: CampaignStrategy["structuredSnippets"];
   onUpdateSitelinks: (sitelinks: Sitelink[]) => void;
   onUpdateCallouts: (callouts: string[]) => void;
 }
@@ -13,6 +14,7 @@ interface ExtensionsVaultProps {
 export const ExtensionsVault: React.FC<ExtensionsVaultProps> = ({
   sitelinks,
   callouts,
+  structuredSnippets = [],
   onUpdateSitelinks,
   onUpdateCallouts,
 }) => {
@@ -50,6 +52,16 @@ export const ExtensionsVault: React.FC<ExtensionsVaultProps> = ({
 
   return (
     <div id="extensions-vault-container" className="space-y-6">
+      {structuredSnippets.length > 0 && (
+        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+          <h3 className="font-bold text-white">Fragmentos estructurados</h3>
+          <dl className="mt-3 space-y-2 text-sm text-slate-300">
+            {structuredSnippets.map((snippet, index) => (
+              <div key={index}><dt className="font-semibold">{snippet.header}</dt><dd>{snippet.values.join(" · ")}</dd></div>
+            ))}
+          </dl>
+        </section>
+      )}
       {/* Sitelinks Section */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
         <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-6">
@@ -58,13 +70,10 @@ export const ExtensionsVault: React.FC<ExtensionsVaultProps> = ({
             <div>
               <h3 className="text-lg font-bold text-white">Extensiones de Enlace de Sitio (Sitelinks)</h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Exactamente 4 Sitelinks estructurados. Texto (máx 25) y 2 Descripciones (máx 35 c/u).
+                Cada enlace tiene una URL específica, texto de hasta 25 caracteres y dos descripciones opcionales de hasta 35 caracteres.
               </p>
             </div>
           </div>
-          <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30">
-            Aumenta el CTR un +15%
-          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -84,7 +93,7 @@ export const ExtensionsVault: React.FC<ExtensionsVaultProps> = ({
                   <button
                     onClick={() =>
                       handleCopyText(
-                        `${sitelink.text}\n${sitelink.description1}\n${sitelink.description2}`,
+                        `${sitelink.text}\n${sitelink.finalUrl ?? ""}\n${sitelink.description1}\n${sitelink.description2}`,
                         `sitelink-${idx}`
                       )
                     }
@@ -98,6 +107,12 @@ export const ExtensionsVault: React.FC<ExtensionsVaultProps> = ({
                   </button>
                 </div>
 
+                <label className="block text-[11px] text-slate-400">
+                  URL final del enlace
+                  <input type="url" value={sitelink.finalUrl ?? ""}
+                    onChange={(event) => handleSitelinkChange(idx, "finalUrl", event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-white" />
+                </label>
                 {/* Text Field */}
                 <div>
                   <div className="flex justify-between text-[11px] text-slate-400 mb-1">

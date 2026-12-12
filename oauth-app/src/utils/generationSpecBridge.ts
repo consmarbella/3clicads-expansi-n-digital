@@ -19,10 +19,6 @@ export interface BridgeInput {
   website?: string;
 }
 
-function cleanText(v: unknown, max: number): string {
-  return String(v ?? "").slice(0, max).trim();
-}
-
 export function toGenerationSpec(campaignData: any, opts: BridgeInput): GoogleAdsGenerationSpec {
   const cd = campaignData || {};
   const groups = Array.isArray(cd.adGroups) ? cd.adGroups : [];
@@ -74,14 +70,19 @@ export function toGenerationSpec(campaignData: any, opts: BridgeInput): GoogleAd
     assets: [
       ...(Array.isArray(cd.sitelinks) ? cd.sitelinks : []).map((s: any): AssetSpec => ({
         type: "SITELINK",
-        linkText: cleanText(s?.text, 25),
+        linkText: String(s?.text ?? "").trim(),
         finalUrl: String(s?.finalUrl || s?.url || website).trim(),
-        descriptionLine1: cleanText(s?.description1, 35) || undefined,
-        descriptionLine2: cleanText(s?.description2, 35) || undefined,
+        descriptionLine1: String(s?.description1 ?? "").trim() || undefined,
+        descriptionLine2: String(s?.description2 ?? "").trim() || undefined,
       })),
       ...(Array.isArray(cd.callouts) ? cd.callouts : []).map((c: any): AssetSpec => ({
         type: "CALLOUT",
-        text: cleanText(c, 25),
+        text: String(c ?? "").trim(),
+      })),
+      ...(Array.isArray(cd.structuredSnippets) ? cd.structuredSnippets : []).map((s: any): AssetSpec => ({
+        type: "STRUCTURED_SNIPPET",
+        header: String(s?.header ?? "").trim(),
+        values: Array.isArray(s?.values) ? s.values.map(String) : [],
       })),
     ],
     adGroups: groups.map((g: any, gi: number) => ({

@@ -98,7 +98,7 @@ export const AdEditorPreview: React.FC<AdEditorPreviewProps> = ({
   };
 
   // Extract display domain for ad mockup
-  const displayDomain = websiteUrl
+  const displayDomain = (ad.finalUrl || websiteUrl)
     ? websiteUrl.replace(/^https?:\/\//, "").replace(/\/.*$/, "")
     : "www.ejemplo.com";
 
@@ -185,6 +185,12 @@ export const AdEditorPreview: React.FC<AdEditorPreviewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Headlines & Descriptions Editor (7 cols) */}
         <div className={`${activeTab === "mockup" ? "hidden lg:block lg:col-span-6" : "lg:col-span-7"} space-y-6`}>
+          <label className="block text-xs text-slate-300">
+            URL final del anuncio
+            <input type="url" value={ad.finalUrl ?? ""} placeholder={websiteUrl}
+              onChange={(event) => onUpdateAd({ ...ad, finalUrl: event.target.value })}
+              className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-white" />
+          </label>
           {/* Paths Box */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
             <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3">

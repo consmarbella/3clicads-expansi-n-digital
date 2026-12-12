@@ -94,6 +94,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
   const [isPublishing, setIsPublishing] = useState<boolean>(false);
   const [publishSuccess, setPublishSuccess] = useState<any | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
+  const [validatedOperations, setValidatedOperations] = useState<number | null>(null);
   const [publishDetails, setPublishDetails] = useState<any | null>(null);
 
   // Check auth session and env variables on mount or modal open
@@ -430,7 +431,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
     }
   };
 
-  const handlePublish = async () => {
+  const handlePublish = async (validateOnly = false) => {
     // Fuente única: misma fórmula que effectiveCustomerId (línea ~506) para que
     // el debug "Listo para publicar" y el payload nunca diverjan.
     const normalizedManualId = manualCustomerId.replace(/[^0-9]/g, "");
@@ -445,10 +446,12 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
     setIsPublishing(true);
     setPublishError(null);
     setPublishSuccess(null);
+    setValidatedOperations(null);
     setPublishDetails(null);
 
     try {
-      const res = await fetch("/oauth/api/google-ads/publish", {
+      const endpoint = validateOnly ? "/oauth/api/google-ads/publish?validateOnly=true" : "/oauth/api/google-ads/publish";
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -477,6 +480,8 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
         const errorMsg = data.error || "Ocurrió un error al publicar la campaña en Google Ads.";
         setPublishError(errorMsg);
         setPublishDetails(data.googleDetails || null);
+      } else if (validateOnly) {
+        setValidatedOperations(data.operationsSent);
       } else {
         setPublishSuccess(data);
       }
@@ -1267,7 +1272,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                           type="button"
                           onClick={() => {
                             const csv = exportToGoogleAdsEditorCSV(campaignData);
-                            downloadFile(csv, `${campaignData.campaignName.replace(/[^a-zA-Z0-9]/g, "_")}_GoogleAdsEditor.csv`, "text/csv;charset=utf-8;");
+                            downloadFile(`${campaignData.campaignName.replace(/[^a-zA-Z0-9]/g, "_")}_GoogleAdsEditor.csv`, csv, "text/csv;charset=utf-8;");
                           }}
                           className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-xs flex items-center gap-1.5 cursor-pointer shadow transition-colors"
                         >
@@ -1279,15 +1284,22 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                   </div>
                 )}
 
+                {validatedOperations !== null && (
+                  <p role="status" className="text-sm text-emerald-300">Google Ads validó {validatedOperations} operaciones. La validación no crea recursos.</p>
+                )}
+                <button type="button" onClick={() => handlePublish(true)} disabled={isPublishDisabled}
+                  className="w-full rounded-xl border border-slate-600 p-3 font-semibold text-white disabled:opacity-50">
+                  Validar en Google Ads
+                </button>
                 <button
-                  onClick={handlePublish}
+                  onClick={() => handlePublish()}
                   disabled={isPublishDisabled}
                   className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-600 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-xl shadow-emerald-600/20 transition-all flex items-center justify-center gap-2 cursor-pointer text-sm active:scale-95"
                 >
                   {isPublishing ? (
                     <>
                       <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>Inyectando Presupuesto & Campaña en Google Ads API...</span>
+                      <span>Consultando Google Ads…</span>
                     </>
                   ) : (
                     <>
