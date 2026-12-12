@@ -323,8 +323,7 @@ export function validateAndNormalizeCampaign(c: CampaignSpec, ctx: Ctx): Campaig
     'CampaignError.INVALID_START_DATE_TIME', 'failed'));
   return {
     ...c, name, status: 'PAUSED', advertisingChannelType: 'SEARCH',
-    manualCpc: {},
-    containsEuPoliticalAdvertising: 'DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING',
+    manualCpc: { enhancedCpcEnabled: false },
     networkSettings: fixed,
   };
 }
