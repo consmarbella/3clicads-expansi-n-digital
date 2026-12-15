@@ -72,7 +72,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
   const [isExchangingCode, setIsExchangingCode] = useState<boolean>(false);
   const [manualExchangeError, setManualExchangeError] = useState<string | null>(null);
   const [manualExchangeSuccess, setManualExchangeSuccess] = useState<string | null>(null);
-  const [showManualRescue, setShowManualRescue] = useState<boolean>(true);
+  const [showManualRescue, setShowManualRescue] = useState<boolean>(false);
   const [showDirectToken, setShowDirectToken] = useState<boolean>(false);
   const [directRefreshToken, setDirectRefreshToken] = useState<string>("");
   const [isSavingDirectToken, setIsSavingDirectToken] = useState<boolean>(false);
@@ -511,12 +511,6 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
   const effectiveCustomerId = isManualInput ? normalizedManualId : normalizedSelectedId;
   const isValidCustomer = effectiveCustomerId.length === 10;
 
-  // Debug disabled reasons for user transparency
-  const publishDisabledReasons: string[] = [];
-  if (isPublishing) publishDisabledReasons.push("Publicación en progreso");
-  if (!isAuthenticated) publishDisabledReasons.push("Requiere autenticación OAuth en Paso 1");
-  if (!effectiveCustomerId) publishDisabledReasons.push("Customer ID vacío");
-  else if (!isValidCustomer) publishDisabledReasons.push("El ID de cliente debe tener 10 dígitos");
 
   const isPublishDisabled = isPublishing || !isAuthenticated || !isValidCustomer || Boolean(publishSuccess) || verificationPending;
 
@@ -547,11 +541,11 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                   Publicación Directa en Google Ads
                 </h3>
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Estado PAUSED
+                  En pausa
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                Inyección de arquitectura certificada vía OAuth 2.0 & Google Ads API
+                Conecta tu cuenta y guarda la campaña en pausa.
               </p>
             </div>
           </div>
@@ -570,7 +564,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
               title="Ver estado de variables de entorno"
             >
               <KeyRound className="w-3.5 h-3.5" />
-              <span>Variables .env</span>
+              <span>{activeTab === "env" ? "Volver a la campaña" : "Diagnóstico técnico"}</span>
             </button>
             <button
               onClick={onClose}
@@ -581,35 +575,6 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
           </div>
         </div>
 
-        {/* Modal Navigation Tabs */}
-        <div className="flex border-b border-slate-800 bg-slate-950/30 px-5 pt-2">
-          <button
-            onClick={() => setActiveTab("publish")}
-            className={`pb-3 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer ${
-              activeTab === "publish"
-                ? "border-emerald-500 text-emerald-400"
-                : "border-transparent text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            1. Flujo de Publicación (OAuth + Cuenta)
-          </button>
-          <button
-            onClick={() => {
-              setActiveTab("env");
-              fetchEnvStatus();
-            }}
-            className={`pb-3 px-4 text-xs font-bold border-b-2 transition-all flex items-center gap-1.5 cursor-pointer ${
-              activeTab === "env"
-                ? "border-amber-500 text-amber-400"
-                : "border-transparent text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <span>2. Diagnóstico de Variables (.env)</span>
-            {envStatus && envStatus.missingVariables.length > 0 && (
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-            )}
-          </button>
-        </div>
 
         {/* Modal Body */}
         <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
@@ -623,7 +588,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                       1
                     </div>
                     <h4 className="text-sm font-semibold text-slate-200">
-                      Conexión con Google OAuth 2.0
+                      Conecta tu cuenta de Google
                     </h4>
                   </div>
 
@@ -643,10 +608,11 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                 ) : !isAuthenticated ? (
                   <div className="space-y-4">
                     <p className="text-xs text-slate-300 leading-relaxed">
-                      Conecta tu cuenta de Google Cloud / Google Ads para autenticarte y autorizar la mutación de campañas en estado <strong className="text-emerald-400">PAUSED</strong>.
+                      Inicia sesión con el correo que usas para administrar Google Ads. Después podrás elegir la cuenta donde se guardará la campaña.
                     </p>
 
-                    {/* CAJA DE SOLUCIÓN DIRECTA PARA Error 400: redirect_uri_mismatch */}
+                    <details className="text-xs text-slate-400">
+                      <summary className="cursor-pointer py-2">Configuración avanzada de la conexión</summary>
                     <div className="p-4 bg-amber-950/30 border border-amber-500/40 rounded-xl space-y-3">
                       <div className="flex items-start gap-2.5">
                         <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
@@ -827,6 +793,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                         </a>
                       </div>
                     </div>
+                    </details>
 
                     {authError && (
                       <div className="p-3 bg-red-950/50 border border-red-500/40 rounded-lg text-xs text-red-300 flex items-start gap-2">
@@ -867,7 +834,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                         onClick={() => setShowManualRescue(!showManualRescue)}
                         className="px-3 py-2 text-xs text-indigo-400 hover:text-indigo-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                       >
-                        <span>{showManualRescue ? "Ocultar Rescate 404 / Manual" : "¿Problemas con el popup o 404? Haz clic aquí"}</span>
+                        <span>{showManualRescue ? "Ocultar ayuda de conexión" : "Ayuda de conexión"}</span>
                         {showManualRescue ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                       </button>
                     </div>
@@ -999,6 +966,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
               </div>
 
               {/* STEP 2: SELECT GOOGLE ADS ACCOUNT (CUSTOMER ID) */}
+              {isAuthenticated && (
               <div
                 className={`bg-slate-950/70 border border-slate-800 rounded-xl p-5 space-y-4 ${
                   !isAuthenticated ? "border-slate-800/80" : ""
@@ -1010,7 +978,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                       2
                     </div>
                     <h4 className="text-sm font-semibold text-slate-200">
-                      Seleccionar Cuenta de Google Ads (Customer ID)
+                      Elige la cuenta de Google Ads
                     </h4>
                   </div>
 
@@ -1019,7 +987,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                       onClick={() => setIsManualInput(!isManualInput)}
                       className="text-[11px] text-indigo-400 hover:text-indigo-300 underline underline-offset-4 cursor-pointer"
                     >
-                      {isManualInput ? "Seleccionar de lista" : "Ingresar manual"}
+                      {isManualInput ? "Seleccionar de lista" : "Ingresar ID de cuenta"}
                     </button>
                     <button
                       onClick={fetchAccounts}
@@ -1077,55 +1045,6 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                         Lo encuentras en la esquina superior derecha de tu consola de Google Ads (formato xxx-xxx-xxxx o números directos).
                       </p>
 
-                      {/* DEBUG PANEL TEMPORAL REQUERIDO POR EL USUARIO */}
-                      <div
-                        id="customer-id-debug-panel"
-                        className="mt-3 p-3 bg-slate-900/90 border border-indigo-500/30 rounded-lg text-[11px] font-mono space-y-1 text-slate-300"
-                      >
-                        <div className="text-[10px] uppercase font-bold text-indigo-400 tracking-wider mb-1">
-                          [Panel de Control React & Input Debug]
-                        </div>
-                        <div>
-                          <span className="text-slate-400">manualCustomerId raw:</span>{" "}
-                          <span className="text-amber-300 font-bold">"{manualCustomerId}"</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">manualCustomerId normalized:</span>{" "}
-                          <span className="text-emerald-400 font-bold">"{normalizedManualId}"</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">isAuthenticated:</span>{" "}
-                          <span className={isAuthenticated ? "text-emerald-400 font-bold" : "text-amber-400 font-bold"}>
-                            {String(isAuthenticated)}
-                          </span>
-                          {" | "}
-                          <span className="text-slate-400">savedSessionId:</span>{" "}
-                          <span className="text-indigo-300 font-mono">
-                            {getSavedSessionId() ? `${getSavedSessionId().slice(0, 10)}...` : "(ninguno)"}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">inputDisabled:</span>{" "}
-                          <span className="text-sky-300 font-bold">false</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400">publishDisabledReason:</span>{" "}
-                          <span className="text-rose-400 font-bold">
-                            {publishDisabledReasons.length > 0
-                              ? publishDisabledReasons.join(" | ")
-                              : "Ninguno (Listo para publicar)"}
-                          </span>
-                        </div>
-                        <div className="pt-1 flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => checkAuthSession()}
-                            className="px-2 py-1 bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 rounded text-[10px] cursor-pointer"
-                          >
-                            Re-verificar Sesión OAuth
-                          </button>
-                        </div>
-                      </div>
                     </div>
                   </div>
                 ) : (
@@ -1148,8 +1067,10 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                   </div>
                 )}
               </div>
+              )}
 
               {/* STEP 3: PRE-FLIGHT VERIFICATION & PUBLISH ACTION */}
+              {isAuthenticated && (
               <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-5 space-y-4">
                 <div className="flex items-center space-x-2.5">
                   <div className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs font-bold">
@@ -1160,23 +1081,8 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                   </h4>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <div className="p-3 bg-slate-900/90 rounded-lg border border-slate-800 flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span className="text-slate-300">Estado de inserción: <strong className="text-emerald-400">PAUSED</strong></span>
-                  </div>
-                  <div className="p-3 bg-slate-900/90 rounded-lg border border-slate-800 flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span className="text-slate-300">Red de Display: <strong className="text-emerald-400">Desactivada (0% waste)</strong></span>
-                  </div>
-                  <div className="p-3 bg-slate-900/90 rounded-lg border border-slate-800 flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span className="text-slate-300">Titulares: <strong className="text-emerald-400">≤30 caracteres validados</strong></span>
-                  </div>
-                  <div className="p-3 bg-slate-900/90 rounded-lg border border-slate-800 flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span className="text-slate-300">Descripciones: <strong className="text-emerald-400">≤90 caracteres validadas</strong></span>
-                  </div>
+                <p className="text-sm text-slate-300">La campaña se guardará en Google Ads en pausa. Empezará a publicarse cuando la actives en tu cuenta.</p>
+                {!isValidCustomer && <p className="text-sm text-slate-400">Elige una cuenta de Google Ads para continuar.</p>}
                 </div>
 
                 {/* Publish Result Feedback */}
@@ -1278,9 +1184,11 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                 {validatedOperations !== null && (
                   <p role="status" className="text-sm text-emerald-300">Google Ads validó {validatedOperations} operaciones. La validación no crea recursos.</p>
                 )}
+                {isValidCustomer && (
                 <button type="button" onClick={() => handlePublish(true)} disabled={isPublishDisabled}
                   className="w-full rounded-xl border border-slate-600 p-3 font-semibold text-white disabled:opacity-50">
                   Validar en Google Ads
+                )}
                 </button>
                 <button
                   onClick={() => handlePublish()}
@@ -1300,6 +1208,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                   )}
                 </button>
               </div>
+              )}
             </>
           ) : (
             /* TAB 2: DETAILED ENVIRONMENT VARIABLES STATUS CARD */
@@ -1411,10 +1320,6 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
 
         {/* Modal Footer */}
         <div className="p-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between text-xs text-slate-400">
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>Google Ads Certified Partner Policy Compliant</span>
-          </div>
 
           <button
             onClick={onClose}
