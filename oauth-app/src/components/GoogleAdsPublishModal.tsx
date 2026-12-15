@@ -1083,7 +1083,6 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
 
                 <p className="text-sm text-slate-300">La campaña se guardará en Google Ads en pausa. Empezará a publicarse cuando la actives en tu cuenta.</p>
                 {!isValidCustomer && <p className="text-sm text-slate-400">Elige una cuenta de Google Ads para continuar.</p>}
-                </div>
 
                 {/* Publish Result Feedback */}
                 {publishSuccess && (
