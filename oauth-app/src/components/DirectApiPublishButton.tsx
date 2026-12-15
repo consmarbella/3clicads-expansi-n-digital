@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { GoogleAdsPublishModal } from "./GoogleAdsPublishModal";
 import { Building2, CheckCircle2 } from "lucide-react";
 
@@ -40,12 +41,13 @@ export function DirectApiPublishButton({ campaignData }: DirectApiPublishButtonP
         )}
       </button>
 
-      {isModalOpen && (
+      {isModalOpen && createPortal(
         <GoogleAdsPublishModal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           campaignData={campaignData}
-        />
+        />,
+        document.body,
       )}
     </>
   );
