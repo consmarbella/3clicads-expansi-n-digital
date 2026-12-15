@@ -1188,8 +1188,8 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                 <button type="button" onClick={() => handlePublish(true)} disabled={isPublishDisabled}
                   className="w-full rounded-xl border border-slate-600 p-3 font-semibold text-white disabled:opacity-50">
                   Validar en Google Ads
-                )}
                 </button>
+                )}
                 <button
                   onClick={() => handlePublish()}
                   disabled={isPublishDisabled}
