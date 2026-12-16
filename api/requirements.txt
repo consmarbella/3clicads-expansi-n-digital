@@ -6,3 +6,4 @@ beautifulsoup4
 google-ads
 pydantic
 requests
+urllib3>=2,<3

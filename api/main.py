@@ -1,9 +1,10 @@
-from fastapi import FastAPI, BackgroundTasks
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Dict, Any
 from agents import agency_graph
-import uuid
+from site_research import catalog_from_research, research_site
+from urllib3.exceptions import HTTPError
 
 app = FastAPI(title="RAGUSA LTD Agency OS Backend")
 
@@ -32,39 +33,26 @@ class CampaignRequest(BaseModel):
 
 
 
+class CatalogRequest(BaseModel):
+    website_url: str
+
+
 @app.post("/api/extract-catalog")
-async def extract_catalog(request: dict):
-    # This replaces the fake hardcoded frontend logic with a real LLM extraction
-    # In a fully integrated version, this would also hit Google Ads API to get real search volumes.
-    # For now, it extracts the real entities from the business name/URL.
-    from langchain_google_genai import ChatGoogleGenerativeAI
-    llm = ChatGoogleGenerativeAI(model="gemini-1.5-flash", temperature=0)
-    
-    prompt = f"""
-    Eres un Estratega de Google Ads. Analiza este negocio: {request.get('business_name')} / {request.get('website_url')}.
-    Extrae exactamente 3 a 5 SKUs (Categorías de Servicio o Producto) reales que este negocio ofrezca.
-    IMPORTANTE: La clave 'producto' DEBE SER SOLO EL SUSTANTIVO (La Entidad de Presentación), NUNCA incluyas verbos como "Vender", "Comprar", "Cotizar". 
-    Ejemplo correcto: "Cupo en Dólares", "Avance en Efectivo".
-    Ejemplo INCORRECTO: "Vender cupo dolar".
-    
-    Devuelve un JSON estricto con esta estructura:
-    {{
-      "catalog": [
-         {{"producto": "Nombre del sustantivo", "rubro": "Categoría", "search_volume": "Consultando API...", "cpc_estimate": "Consultando API...", "competition": "Media"}}
-      ]
-    }}
-    """
-    
+def extract_catalog(request: CatalogRequest):
     try:
-        res = llm.invoke(prompt)
-        import json, re
-        match = re.search(r'\{.*\}', res.content, re.DOTALL)
-        if match:
-            data = json.loads(match.group(0))
-            return data
-        return {"catalog": []}
-    except Exception as e:
-        return {"catalog": []}
+        research = research_site(request.website_url)
+    except (ValueError, HTTPError) as error:
+        raise HTTPException(status_code=422, detail="No se pudo leer el sitio público.") from error
+    catalog = catalog_from_research(research)
+    return {
+        "status": "observed" if catalog else "insufficient_data",
+        "catalog": catalog,
+        "source": research["url"],
+        "title": research["title"],
+        "description": research["description"],
+        "headings": research["headings"],
+    }
+
 
 @app.post("/api/generate-campaign")
 async def generate_campaign(request: CampaignRequest):

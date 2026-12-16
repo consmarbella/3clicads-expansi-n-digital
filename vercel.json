@@ -1,8 +1,41 @@
 {
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/main.py" },
-    { "source": "/guard4.html", "destination": "/guard4.html" },
-    { "source": "/btc.html", "destination": "/btc.html" },
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
+    {
+      "source": "/oauth/api/:route*",
+      "destination": "/api/oauth?oauth_route=api/:route*"
+    },
+    {
+      "source": "/oauth/auth/callback",
+      "destination": "/api/oauth?oauth_route=auth/callback"
+    },
+    {
+      "source": "/oauth",
+      "destination": "/oauth/index.html"
+    },
+    {
+      "source": "/oauth/",
+      "destination": "/oauth/index.html"
+    },
+    {
+      "source": "/oauth/assets/:asset*",
+      "destination": "/oauth/assets/:asset*"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/main.py"
+    },
+    {
+      "source": "/guard4.html",
+      "destination": "/guard4.html"
+    },
+    {
+      "source": "/btc.html",
+      "destination": "/btc.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "installCommand": "npm ci --no-audit --no-fund && npm --prefix oauth-app ci --no-audit --no-fund"
 }
