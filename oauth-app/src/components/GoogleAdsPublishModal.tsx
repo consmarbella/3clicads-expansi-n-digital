@@ -81,7 +81,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
   const [accounts, setAccounts] = useState<GoogleAdsAccount[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
   const [manualCustomerId, setManualCustomerId] = useState<string>("");
-  const [isManualInput, setIsManualInput] = useState<boolean>(false);
+  const [isManualInput, setIsManualInput] = useState<boolean>(true);
   const [isLoadingAccounts, setIsLoadingAccounts] = useState<boolean>(false);
   const [accountsError, setAccountsError] = useState<string | null>(null);
 
@@ -116,7 +116,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
         // Clean URL without reloading
         const newUrl = window.location.pathname;
         window.history.replaceState({}, document.title, newUrl);
-        fetchAccounts();
+        resetDestination();
       }
     } catch (e) {}
   }, []);
@@ -139,7 +139,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
           } catch(e) {}
         }
         setAuthError(null);
-        fetchAccounts();
+        resetDestination();
       } else if (event.data?.type === "GOOGLE_ADS_AUTH_CODE") {
         if (event.data.code) {
           await handleExchangeCode(event.data.code, event.data.redirectUri || event.data.rawUrl);
@@ -205,7 +205,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
         setIsAuthenticated(hasAuth);
         if (hasAuth && data.user) {
           setUserProfile(data.user);
-          fetchAccounts();
+          resetDestination();
         } else if (!hasAuth && getSavedSessionId()) {
           // If local sessionId exists but session expired on backend, clear it
           localStorage.removeItem("gads_session_id");
@@ -239,7 +239,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
 
   const accountsRequest = React.useRef(0);
   const canSelect = accounts.some(account => account.customerId === selectedCustomerId);
-  const normalizedManualId = manualCustomerId.replace(/[^0-9]/g, "");
+  const normalizedManualId = manualCustomerId.replace(/[\s-]/g, "");
   const effectiveCustomerId = isLoadingAccounts ? "" : isManualInput
     ? normalizedManualId : canSelect ? selectedCustomerId : "";
   const isValidCustomer = /^[0-9]{10}$/.test(effectiveCustomerId);
@@ -247,6 +247,16 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
   useEffect(() => {
     setValidatedOperations(null);
   }, [effectiveCustomerId]);
+
+  const resetDestination = () => {
+    ++accountsRequest.current;
+    setIsLoadingAccounts(false);
+    setAccounts([]);
+    setSelectedCustomerId("");
+    setManualCustomerId("");
+    setIsManualInput(true);
+    setAccountsError(null);
+  };
 
   const fetchAccounts = async () => {
     const request = ++accountsRequest.current;
@@ -269,6 +279,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
       if (data.success && Array.isArray(data.accounts)) {
         if (request !== accountsRequest.current) return;
         setAccounts(data.accounts);
+        if (!data.accounts.length) setIsManualInput(true);
       } else {
         if (data.error) {
           setAccountsError(data.error);
@@ -377,7 +388,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
       }
       setManualExchangeSuccess("¡Cuenta de Google vinculada exitosamente!");
       setAuthError(null);
-      fetchAccounts();
+      resetDestination();
     } catch (err: any) {
       setManualExchangeError(err.message || "Error al procesar el código de autorización.");
     } finally {
@@ -414,7 +425,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
         } catch {}
       }
       setAuthError(null);
-      fetchAccounts();
+      resetDestination();
     } catch (err: any) {
       setManualExchangeError(err.message || "Error al validar el Refresh Token.");
     } finally {
@@ -987,21 +998,21 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                       2
                     </div>
                     <h4 className="text-sm font-semibold text-slate-200">
-                      Elige la cuenta de Google Ads
+                      Ingresa el ID de la cuenta de destino
                     </h4>
                   </div>
 
                   <div className="flex items-center space-x-2">
                     <button
-                      disabled={isPublishing || isLoadingAccounts}
-                      onClick={() => { setManualCustomerId(""); setSelectedCustomerId(""); setIsManualInput(!isManualInput); }}
+                      disabled={isPublishing}
+                      onClick={() => { if (isManualInput) void fetchAccounts(); else resetDestination(); }}
                       className="text-[11px] text-indigo-400 hover:text-indigo-300 underline underline-offset-4 cursor-pointer"
                     >
                       {isManualInput ? "Seleccionar de lista" : "Ingresar ID de cuenta"}
                     </button>
                     <button
                       onClick={fetchAccounts}
-                      disabled={isLoadingAccounts || isPublishing}
+                      hidden={isManualInput} disabled={isLoadingAccounts || isPublishing}
                       className="p-1 text-slate-400 hover:text-white rounded transition-all cursor-pointer"
                       title="Recargar cuentas"
                     >
@@ -1010,6 +1021,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                   </div>
                 </div>
 
+                {accountsError && <p role="alert" className="text-sm text-amber-300">{accountsError}</p>}
                 {isLoadingAccounts ? (
                   <div className="py-4 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
                     <RefreshCw className="w-4 h-4 animate-spin text-indigo-400" />
@@ -1023,7 +1035,7 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                           htmlFor="manual-customer-id-input"
                           className="block text-xs font-semibold text-slate-300"
                         >
-                          Customer ID de Google Ads (10 dígitos)
+                          ID de la cuenta de Google Ads (10 dígitos)
                         </label>
                         {manualCustomerId && (
                           <span
@@ -1034,16 +1046,16 @@ export const GoogleAdsPublishModal: React.FC<GoogleAdsPublishModalProps> = ({
                             }`}
                           >
                             {isValidCustomer
-                              ? `Válido (${effectiveCustomerId.length} dígitos)`
+                              ? `Formato correcto`
                               : `${effectiveCustomerId.length} / 10 dígitos`}
                           </span>
                         )}
                       </div>
                       <input
                         id="manual-customer-id-input"
-                        type="text"
+                        type="text" inputMode="numeric"
                         autoComplete="off"
-                        placeholder="Ejemplo: 123-456-7890 o 1234567890"
+                        placeholder="XXX-XXX-XXXX"
                         disabled={isPublishing}
                         value={manualCustomerId}
                         onChange={(e) => {

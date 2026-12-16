@@ -791,7 +791,6 @@ app.get("/api/google-ads/env-status", (req, res) => {
   const clientId = process.env.GOOGLE_ADS_CLIENT_ID || "";
   const clientSecret = process.env.GOOGLE_ADS_CLIENT_SECRET || "";
   const redirectUri = CANONICAL_REDIRECT_URI;
-  const loginCustomerId = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID || "";
 
   const missingVariables: string[] = [];
   if (!clientId) missingVariables.push("GOOGLE_ADS_CLIENT_ID");
@@ -822,13 +821,6 @@ app.get("/api/google-ads/env-status", (req, res) => {
         required: true,
         label: "URI de Redirección Autorizada",
         help: "Debe estar registrada exactamente en Google Cloud Console.",
-      },
-      GOOGLE_ADS_LOGIN_CUSTOMER_ID: {
-        configured: !!loginCustomerId,
-        preview: loginCustomerId ? "Configurado" : "",
-        required: false,
-        label: "Login Customer ID (MCC opcional)",
-        help: "ID de la cuenta administradora si operas como MCC.",
       },
     },
   });
@@ -1296,6 +1288,71 @@ app.post("/api/google-ads/disconnect", (req, res) => {
 });
 
 // Endpoint: /api/google-ads/accounts - List accessible Google Ads accounts
+export async function discoverAdvertisers(roots: string[], headers: Record<string,string>, target?: string) {
+  const accounts = new Map<string, {customerId:string; id:string; name:string; resourceName:string; managers:string[]; direct:boolean}>();
+  const add = (id:string, name:string, manager?:string) => {
+    if (!/^\d{10}$/.test(id)) return;
+    const entry = accounts.get(id) ?? {
+      customerId:id, id:id.replace(/^(\d{3})(\d{3})(\d{4})$/, "$1-$2-$3"),
+      name:"Cuenta Google Ads", resourceName:"customers/"+id, managers:[] as string[], direct:false
+    };
+    if (name) entry.name = name;
+    if (!manager) entry.direct = true;
+    else if (!entry.managers.includes(manager)) entry.managers.push(manager);
+    accounts.set(id, entry);
+  };
+  const queue = [...new Set(roots.filter(r => /^customers\/\d{10}$/.test(r)))];
+  async function worker() {
+    while (queue.length) {
+      const root = queue.shift()!.split("/")[1];
+      let identified = false;
+      try {
+        let pageToken: string | undefined;
+        do {
+          const query = "SELECT customer_client.id, customer_client.manager, customer_client.descriptive_name, customer_client.status FROM customer_client" +
+            (target ? " WHERE customer_client.id = " + target : "");
+          const response = await fetch(`https://googleads.googleapis.com/${GOOGLE_ADS_API_VERSION}/customers/${root}/googleAds:search`, {
+            method:"POST", headers:{...headers, "login-customer-id":root},
+            body:JSON.stringify({query, pageToken}), signal:AbortSignal.timeout(8000)
+          });
+          const {ok,data} = await safeGoogleAdsJson(response);
+          if (!ok) break;
+          for (const row of data.results ?? []) {
+            const client = row.customerClient;
+            if (!client) continue;
+            const id = String(client.id);
+            if (id === root) identified = true;
+            if (client.manager || (client.status && client.status !== "ENABLED")) continue;
+            add(id, client.descriptiveName, id === root ? undefined : root);
+          }
+          pageToken = data.nextPageToken;
+        } while (pageToken);
+      } catch { /* Another direct account may still be accessible. */ }
+      if (!identified && !target) add(root, "");
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(queue.length, 4)}, worker));
+  return accounts;
+}
+
+export async function resolveAdvertiserCurrency(id:string, headers:Record<string,string>) {
+  const direct = await fetchAccountCurrencyCode(id, headers);
+  if (!direct.viaFallback) return direct;
+  // Discover the access path using this OAuth session only. Never change the destination.
+  const response = await fetch(`https://googleads.googleapis.com/${GOOGLE_ADS_API_VERSION}/customers:listAccessibleCustomers`, {headers});
+  const {ok,data} = await safeGoogleAdsJson(response);
+  if (!ok) return direct;
+  const advertisers = await discoverAdvertisers(data.resourceNames ?? [], headers, id);
+  for (const manager of advertisers.get(id)?.managers ?? []) {
+    const lookup = await fetchAccountCurrencyCode(id, {...headers, "login-customer-id":manager});
+    if (!lookup.viaFallback) {
+      headers["login-customer-id"] = manager;
+      return lookup;
+    }
+  }
+  return direct;
+}
+
 app.get("/api/google-ads/accounts", async (req, res) => {
   const session = getSessionFromRequest(req);
   if (!session) {
@@ -1313,9 +1370,6 @@ app.get("/api/google-ads/accounts", async (req, res) => {
       "Content-Type": "application/json",
     };
 
-    if (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID) {
-      headers["login-customer-id"] = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID.replace(/[^0-9]/g, "");
-    }
 
     const gadsRes = await fetch(`https://googleads.googleapis.com/${GOOGLE_ADS_API_VERSION}/customers:listAccessibleCustomers`, {
       headers,
@@ -1338,20 +1392,8 @@ app.get("/api/google-ads/accounts", async (req, res) => {
     }
 
     const resourceNames: string[] = gadsData.resourceNames || [];
-    const accounts = resourceNames.map((rn: string) => {
-      const rawId = rn.replace("customers/", "");
-      const formattedId =
-        rawId.length === 10
-          ? `${rawId.slice(0, 3)}-${rawId.slice(3, 6)}-${rawId.slice(6)}`
-          : rawId;
-
-      return {
-        id: formattedId,
-        customerId: rawId,
-        resourceName: rn,
-        name: `Cuenta Google Ads (${formattedId})`,
-      };
-    });
+    const advertisers = await discoverAdvertisers(resourceNames, headers);
+    const accounts = Array.from(advertisers.values(), ({customerId,id,name,resourceName}) => ({customerId,id,name,resourceName}));
 
     return res.json({
       success: true,
@@ -1568,13 +1610,10 @@ app.post("/api/google-ads/publish", async (req, res) => {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
     };
-    if (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID) {
-      headers["login-customer-id"] = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID.replace(/[^0-9]/g, "");
-    }
 
     // 0. Spec v3 como única fuente: currency real -> cfg -> bridge -> preflight.
     // Nada se muta antes de que runPreflight declare publishable.
-    const currencyLookup = await fetchAccountCurrencyCode(cleanCustomerId, headers);
+    const currencyLookup = await resolveAdvertiserCurrency(cleanCustomerId, headers);
     if (currencyLookup.viaFallback) {
       return res.status(422).json({ success: false, error: "No se pudo verificar la moneda real de la cuenta de Google Ads. No se publicó nada." });
     }
