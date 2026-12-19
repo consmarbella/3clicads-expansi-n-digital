@@ -1,8 +1,36 @@
 {
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/main.py" },
-    { "source": "/guard4.html", "destination": "/guard4.html" },
-    { "source": "/btc.html", "destination": "/btc.html" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/oauth",
+      "destination": "https://3f-six.vercel.app/"
+    },
+    {
+      "source": "/oauth/admin",
+      "destination": "https://3f-six.vercel.app/"
+    },
+    {
+      "source": "/oauth/assets/:path*",
+      "destination": "https://3f-six.vercel.app/oauth/assets/:path*"
+    },
+    {
+      "source": "/oauth/api/:path*",
+      "destination": "https://3f-six.vercel.app/api/:path*"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/main.py"
+    },
+    {
+      "source": "/guard4.html",
+      "destination": "/guard4.html"
+    },
+    {
+      "source": "/btc.html",
+      "destination": "/btc.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ]
 }
